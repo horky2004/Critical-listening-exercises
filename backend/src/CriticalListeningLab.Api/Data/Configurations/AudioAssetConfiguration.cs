@@ -13,6 +13,11 @@ public class AudioAssetConfiguration : IEntityTypeConfiguration<AudioAsset>
         builder.Property(a => a.VariantSlug).HasMaxLength(50).IsRequired();
         builder.Property(a => a.StorageKey).HasMaxLength(500).IsRequired();
         builder.Property(a => a.MimeType).HasMaxLength(50).IsRequired();
+        builder.Property(a => a.Category).HasConversion<int?>();
+        builder.Property(a => a.ChannelCount).HasDefaultValue(2);
+        builder.Property(a => a.StemGroupKey).HasMaxLength(100);
+        builder.Property(a => a.StemRole).HasMaxLength(30);
+        builder.Property(a => a.IsPoolEligible).HasDefaultValue(false);
 
         builder.HasIndex(a => new { a.AudioSourceId, a.VariantSlug }).IsUnique();
 

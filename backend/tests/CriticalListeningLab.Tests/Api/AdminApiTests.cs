@@ -25,7 +25,7 @@ public class AdminApiTests
         var modules = await (await adminClient.GetAsync("/api/admin/modules")).Content
             .ReadFromJsonAsync<AdminModuleListResponse>(ApiJson.Options);
         modules.ShouldNotBeNull();
-        modules.Modules.Count.ShouldBe(2);
+        modules.Modules.Count.ShouldBe(9);
         modules.Modules.ShouldAllBe(m => m.IsEnabledGlobally);
 
         var disabled = await adminClient.PutAsJsonAsync("/api/admin/modules/eq", new UpdateModuleRequest(false));
@@ -64,7 +64,7 @@ public class AdminApiTests
         var progressBody = await progress.Content.ReadFromJsonAsync<StudentProgressResponse>(ApiJson.Options);
         progressBody.ShouldNotBeNull();
         progressBody.Student.CohortName.ShouldBe("2026/27");
-        progressBody.Modules.Count.ShouldBe(2);
+        progressBody.Modules.Count.ShouldBe(9);
         progressBody.Modules.ShouldAllBe(m => m.Sources.Count > 0);
     }
 

@@ -1,6 +1,8 @@
 using CriticalListeningLab.Api.Auth;
 using CriticalListeningLab.Api.Data;
 using CriticalListeningLab.Api.Data.Seed;
+using CriticalListeningLab.Api.Domain.Questions;
+using CriticalListeningLab.Api.Features.Audio.Dsp;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -76,12 +78,26 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
                 Write(root, $"compression/{source}/{variant}.mp3");
             }
         }
+
+        var synthWav = WavCodec.GenerateSyntheticWav(44100, 0.25, [220.0, 440.0, 1000.0], peakAmplitude: 0.35f, pulsed: true);
+        foreach (var name in new[] { "full-mix", "drums", "acoustic-guitar", "vocal" })
+        {
+            WriteBytes(root, $"pool/{name}.wav", synthWav);
+        }
+
+        foreach (var role in RoughMixStemRoles.Ordered)
+        {
+            WriteBytes(root, $"pool/stems/song-01/{role}.wav", synthWav);
+        }
     }
 
-    private static void Write(string root, string relative)
+    private static void Write(string root, string relative) =>
+        WriteBytes(root, relative, "CLL-TEST-AUDIO"u8.ToArray());
+
+    private static void WriteBytes(string root, string relative, byte[] bytes)
     {
         var path = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, "CLL-TEST-AUDIO"u8.ToArray());
+        File.WriteAllBytes(path, bytes);
     }
 }

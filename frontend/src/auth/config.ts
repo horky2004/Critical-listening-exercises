@@ -16,7 +16,7 @@ const msalConfig: Configuration = {
     authority: import.meta.env.VITE_ENTRA_TENANT_ID
       ? `https://login.microsoftonline.com/${import.meta.env.VITE_ENTRA_TENANT_ID}`
       : "https://login.microsoftonline.com/common",
-    redirectUri: window.location.origin
+    redirectUri: typeof window !== "undefined" ? window.location.origin : "http://localhost"
   },
   cache: {
     cacheLocation: "sessionStorage"

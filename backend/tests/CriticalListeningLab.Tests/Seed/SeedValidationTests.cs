@@ -14,14 +14,15 @@ public class SeedValidationTests
         await using var db = await TestDb.CreateSeededInMemoryAsync();
         await CatalogSeeder.EnsureAsync(db);
 
-        (await db.Modules.CountAsync()).ShouldBe(2);
-        (await db.AudioSources.CountAsync()).ShouldBe(6);
-        (await db.AudioAssets.CountAsync()).ShouldBe(16);
-        (await db.ExerciseSegments.CountAsync()).ShouldBe(5);
-        (await db.ExerciseLevels.CountAsync()).ShouldBe(19);
-        (await db.LevelUnlockRequirements.CountAsync()).ShouldBe(17);
+        (await db.Modules.CountAsync()).ShouldBe(9);
+        (await db.AudioSources.CountAsync()).ShouldBe(13);
+        (await db.AudioAssets.CountAsync()).ShouldBe(24);
+        (await db.ExerciseSegments.CountAsync()).ShouldBe(13);
+        (await db.ExerciseLevels.CountAsync()).ShouldBe(52);
+        (await db.LevelUnlockRequirements.CountAsync()).ShouldBe(42);
         (await db.ExerciseLevels.CountAsync(l => l.Segment.Module.Slug == "eq")).ShouldBe(16);
         (await db.ExerciseLevels.CountAsync(l => l.Segment.Module.Slug == "compression")).ShouldBe(3);
+        (await db.AudioAssets.CountAsync(a => a.IsPoolEligible)).ShouldBe(8);
     }
 
     [Fact]
@@ -43,6 +44,21 @@ public class SeedValidationTests
                 level.QuestionCount.ShouldBe(CatalogSeeder.CompressionDetection1QuestionCount);
                 level.PassThreshold.ShouldBe(CatalogSeeder.CompressionDetection1PassThreshold);
             }
+            else if (level.ExerciseType is ExerciseType.EqBoostFrequency or ExerciseType.EqCutFrequency)
+            {
+                level.QuestionCount.ShouldBe(CatalogSeeder.EqSweepQuestionCount);
+                level.PassThreshold.ShouldBe(CatalogSeeder.EqSweepPassThreshold);
+            }
+            else if (level.ExerciseType == ExerciseType.DelayTimeChoice)
+            {
+                level.QuestionCount.ShouldBe(CatalogSeeder.DelayQuestionCount);
+                level.PassThreshold.ShouldBe(CatalogSeeder.DelayPassThreshold);
+            }
+            else if (level.ExerciseType.IsExpanded())
+            {
+                level.QuestionCount.ShouldBe(CatalogSeeder.SixQuestionCount);
+                level.PassThreshold.ShouldBe(CatalogSeeder.SixPassThreshold);
+            }
             else
             {
                 level.QuestionCount.ShouldBe(CatalogSeeder.QuestionCount);
@@ -58,7 +74,8 @@ public class SeedValidationTests
     {
         await using var db = await TestDb.CreateSeededInMemoryAsync();
         var levels = await db.ExerciseLevels
-            .Where(l => l.ExerciseType != ExerciseType.CompressionChoice)
+            .Where(l => l.ExerciseType == ExerciseType.EqFrequency
+                        || l.ExerciseType == ExerciseType.EqFrequencyAndDirection)
             .ToListAsync();
 
         foreach (var level in levels)
@@ -97,15 +114,18 @@ public class SeedValidationTests
     public async Task Each_module_has_at_least_one_level_without_requirements()
     {
         await using var db = await TestDb.CreateSeededInMemoryAsync();
+        var modules = await db.Modules.ToListAsync();
         var levels = await db.ExerciseLevels
             .Include(l => l.Segment)
             .Include(l => l.UnlockRequirements)
             .ToListAsync();
 
-        levels.Where(l => l.Segment.ModuleId == SeedIds.Module("eq"))
-            .ShouldContain(l => l.UnlockRequirements.Count == 0);
-        levels.Where(l => l.Segment.ModuleId == SeedIds.Module("compression"))
-            .ShouldContain(l => l.UnlockRequirements.Count == 0);
+        foreach (var module in modules)
+        {
+            levels.Where(l => l.Segment.ModuleId == module.Id)
+                .ShouldContain(l => l.UnlockRequirements.Count == 0,
+                    $"Module {module.Slug} must have at least one starter level without prerequisites.");
+        }
     }
 
     [Fact]

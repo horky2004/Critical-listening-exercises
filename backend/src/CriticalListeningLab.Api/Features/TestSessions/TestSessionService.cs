@@ -3,6 +3,7 @@ using CriticalListeningLab.Api.Data;
 using CriticalListeningLab.Api.Data.Seed;
 using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
+using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Progression;
 using CriticalListeningLab.Api.Domain.Questions;
 using CriticalListeningLab.Api.Features.Modules;
@@ -17,8 +18,17 @@ public class TestSessionService(
     IModuleAccessService access,
     IProgressionService progression,
     QuestionGeneratorResolver generators,
-    TimeProvider time) : ITestSessionService
+    TimeProvider time,
+    AnswerEvaluatorResolver? evaluators = null) : ITestSessionService
 {
+    private readonly AnswerEvaluatorResolver _evaluators = evaluators ?? new AnswerEvaluatorResolver(
+    [
+        new EqFrequencyEvaluator(),
+        new EqFrequencyAndDirectionEvaluator(),
+        new CompressionChoiceEvaluator(),
+        new DelayTimeChoiceEvaluator()
+    ]);
+
     public async Task<SessionView> StartAsync(
         Guid userId, string moduleSlug, string sourceSlug, Guid levelId, CancellationToken ct)
     {
@@ -70,13 +80,21 @@ public class TestSessionService(
             existing.CompletedAt = time.GetUtcNow();
         }
 
-        var assets = await db.AudioAssets
+        var sourceAssets = await db.AudioAssets
             .Where(a => a.AudioSourceId == source.Id && a.IsEnabled)
             .ToListAsync(ct);
 
+        IReadOnlyList<AudioAsset>? assetPool = null;
+        if (level.ExerciseType.IsExpanded())
+        {
+            assetPool = await db.AudioAssets.AsNoTracking()
+                .Where(a => a.IsEnabled && (a.IsPoolEligible || a.AudioSourceId == source.Id))
+                .ToListAsync(ct);
+        }
+
         var seed = Random.Shared.Next();
         var generated = generators.For(level.ExerciseType).Generate(
-            new QuestionGenerationContext(level, level.QuestionCount, new Random(seed)));
+            new QuestionGenerationContext(level, level.QuestionCount, new Random(seed), assetPool));
 
         var session = new TestSession
         {
@@ -94,7 +112,7 @@ public class TestSessionService(
         var index = 1;
         foreach (var question in generated)
         {
-            session.Questions.Add(ToEntity(session.Id, index, question, assets));
+            session.Questions.Add(ToEntity(session.Id, index, question, sourceAssets));
             index++;
         }
 
@@ -110,8 +128,17 @@ public class TestSessionService(
         return ToView(session, includeNewlyUnlocked: false, null);
     }
 
+    public Task<AnswerView> AnswerAsync(
+        Guid userId, Guid sessionId, int questionIndex, string answerKey, CancellationToken ct) =>
+        AnswerAsync(userId, sessionId, questionIndex, answerKey, null, ct);
+
     public async Task<AnswerView> AnswerAsync(
-        Guid userId, Guid sessionId, int questionIndex, string answerKey, CancellationToken ct)
+        Guid userId,
+        Guid sessionId,
+        int questionIndex,
+        string? answerKey,
+        JsonElement? answerPayload,
+        CancellationToken ct)
     {
         await using var transaction = await BeginTransactionIfPossibleAsync(ct);
 
@@ -135,14 +162,17 @@ public class TestSessionService(
             throw new ConflictException("Pitanje je vec odgovoreno.");
         }
 
-        var prompt = DeserializePrompt(question.PromptJson);
-        if (prompt.AnswerOptions.All(o => o.Key != answerKey))
-        {
-            throw new BadRequestException("Odgovor nije medu ponudenim opcijama.");
-        }
+        var evaluator = _evaluators.For(session.ExerciseLevel.ExerciseType);
+        var evaluated = evaluator.Evaluate(new AnswerEvaluationContext(
+            session.ExerciseLevel,
+            question,
+            answerKey,
+            answerPayload));
 
-        question.StudentAnswerKey = answerKey;
-        question.IsCorrect = string.Equals(answerKey, question.CorrectAnswerKey, StringComparison.Ordinal);
+        question.StudentAnswerKey = evaluated.NormalizedAnswerKey;
+        question.StudentAnswerJson = evaluated.StudentAnswerJson;
+        question.EvaluationJson = evaluated.EvaluationJson;
+        question.IsCorrect = evaluated.IsCorrect;
         question.AnsweredAt = time.GetUtcNow();
 
         SessionResultView? result = null;
@@ -169,7 +199,44 @@ public class TestSessionService(
             session.Questions.Count(q => q.IsCorrect is not null),
             session.Questions.Count(q => q.IsCorrect == true),
             next,
-            result);
+            result,
+            ParseOptionalJson(evaluated.EvaluationJson),
+            ParseOptionalJson(evaluated.CorrectTargetJson));
+    }
+
+    public async Task LockReferenceAsync(
+        Guid userId, Guid sessionId, int questionIndex, CancellationToken ct)
+    {
+        var session = await LoadOwnedAsync(userId, sessionId, ct);
+        if (session.Status != TestSessionStatus.InProgress)
+        {
+            throw new ConflictException("Sesija vise nije u tijeku.");
+        }
+
+        if (session.ExerciseLevel.ExerciseType != ExerciseType.RoughMixMemory)
+        {
+            throw new BadRequestException("Zakljucavanje reference podrzano je samo za Rough Mix vjezbu.");
+        }
+
+        var answeredCount = session.Questions.Count(q => q.IsCorrect is not null);
+        if (questionIndex != answeredCount + 1)
+        {
+            throw new ConflictException("Moguce je zakljucati samo trenutno pitanje.");
+        }
+
+        var question = session.Questions.SingleOrDefault(q => q.QuestionIndex == questionIndex)
+                       ?? throw new NotFoundException("Pitanje nije pronadeno.");
+
+        if (question.IsCorrect is not null)
+        {
+            throw new ConflictException("Pitanje je vec odgovoreno.");
+        }
+
+        if (question.ReferenceLockedAt is null)
+        {
+            question.ReferenceLockedAt = time.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     public async Task AbandonAsync(Guid userId, Guid sessionId, CancellationToken ct)
@@ -289,15 +356,17 @@ public class TestSessionService(
         db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
 
     private static TestSessionQuestion ToEntity(
-        Guid sessionId, int index, GeneratedQuestion question, IReadOnlyList<AudioAsset> assets)
+        Guid sessionId, int index, GeneratedQuestion question, IReadOnlyList<AudioAsset> sourceAssets)
     {
-        Guid? assetId = null;
-        if (question.VariantSlug is not null)
+        Guid? assetId = question.PrimaryAssetId;
+        if (assetId is null && question.VariantSlug is not null)
         {
-            assetId = assets.FirstOrDefault(a => a.VariantSlug == question.VariantSlug)?.Id
+            assetId = sourceAssets.FirstOrDefault(a => a.VariantSlug == question.VariantSlug)?.Id
                       ?? throw new InvalidOperationException(
                           $"Nedostaje audio varijanta '{question.VariantSlug}'.");
         }
+
+        JsonElement? payloadElement = ParseOptionalJson(question.PromptPayloadJson);
 
         return new TestSessionQuestion
         {
@@ -305,9 +374,16 @@ public class TestSessionService(
             TestSessionId = sessionId,
             QuestionIndex = index,
             PromptJson = JsonSerializer.Serialize(
-                new QuestionPromptJson(question.Prompt, question.Options, question.Eq),
+                new QuestionPromptJson(
+                    question.Prompt,
+                    question.Options,
+                    question.Eq,
+                    payloadElement,
+                    question.HasDryAudio,
+                    question.Stems),
                 ExerciseConfig.JsonOptions),
             CorrectAnswerKey = question.CorrectAnswerKey,
+            TargetJson = question.TargetJson,
             AudioAssetId = assetId,
             AudioToken = Guid.NewGuid()
         };
@@ -338,7 +414,8 @@ public class TestSessionService(
                 session.ExerciseLevel.Id,
                 session.ExerciseLevel.Segment.Key,
                 session.ExerciseLevel.LevelNumber,
-                session.ExerciseLevel.Title),
+                session.ExerciseLevel.Title,
+                session.ExerciseLevel.ExerciseType),
             session.QuestionCount,
             session.PassThreshold,
             answered,
@@ -373,17 +450,44 @@ public class TestSessionService(
     private static QuestionView ToQuestionView(TestSession session, TestSessionQuestion question)
     {
         var prompt = DeserializePrompt(question.PromptJson);
-        var audio = prompt.Eq is not null
-            ? new AudioView($"/api/audio/assets/{EqAssetId(session)}", true)
-            : new AudioView($"/api/audio/questions/{question.AudioToken}", true);
+        var exerciseType = session.ExerciseLevel.ExerciseType;
+
+        if (!exerciseType.IsExpanded())
+        {
+            var legacyAudio = prompt.Eq is not null
+                ? new AudioView($"/api/audio/assets/{EqAssetId(session)}", true)
+                : new AudioView($"/api/audio/questions/{question.AudioToken}", true);
+
+            return new QuestionView(
+                question.QuestionIndex,
+                session.QuestionCount,
+                prompt.Prompt,
+                prompt.AnswerOptions,
+                legacyAudio,
+                prompt.Eq,
+                exerciseType);
+        }
+
+        var targetAudio = new AudioView($"/api/audio/questions/{question.AudioToken}", true);
+        AudioView? dryAudio = prompt.HasDryAudio && question.AudioAssetId is not null
+            ? new AudioView($"/api/audio/assets/{question.AudioAssetId}", true)
+            : null;
+        IReadOnlyList<StemAudioView>? stemAudios = prompt.Stems is { Count: > 0 }
+            ? prompt.Stems.Select(s => new StemAudioView(s.Role, s.Label, $"/api/audio/assets/{s.AssetId}")).ToList()
+            : null;
 
         return new QuestionView(
             question.QuestionIndex,
             session.QuestionCount,
             prompt.Prompt,
             prompt.AnswerOptions,
-            audio,
-            prompt.Eq);
+            targetAudio,
+            Eq: null,
+            ExerciseType: exerciseType,
+            DryAudio: dryAudio,
+            StemAudios: stemAudios,
+            ReferenceLocked: question.ReferenceLockedAt is not null,
+            PromptPayload: prompt.Payload);
     }
 
     private static Guid EqAssetId(TestSession session)
@@ -395,4 +499,15 @@ public class TestSessionService(
     private static QuestionPromptJson DeserializePrompt(string json) =>
         JsonSerializer.Deserialize<QuestionPromptJson>(json, ExerciseConfig.JsonOptions)
         ?? throw new InvalidOperationException("PromptJson nije valjan.");
+
+    private static JsonElement? ParseOptionalJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
 }

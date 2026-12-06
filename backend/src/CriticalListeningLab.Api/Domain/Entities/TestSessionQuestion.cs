@@ -37,6 +37,24 @@ public class TestSessionQuestion
 
     public string? StudentAnswerKey { get; set; }
 
+    /// <summary>
+    /// Privatni ciljni parametri za server-side DSP i vrednovanje (jsonb).
+    /// NIKAD se ne salje klijentu prije potvrde odgovora.
+    /// </summary>
+    public string? TargetJson { get; set; }
+
+    /// <summary>Strukturirani studentski odgovor za numericke i viseparametarske vjezbe (jsonb).</summary>
+    public string? StudentAnswerJson { get; set; }
+
+    /// <summary>Spremljeni detalji evaluacije za povratnu informaciju (jsonb).</summary>
+    public string? EvaluationJson { get; set; }
+
+    /// <summary>
+    /// EX08: trenutak zakljucavanja referentnog miksa. Dok je postavljeno i pitanje
+    /// nije odgovoreno, dohvat ciljnog miksa preko AudioTokena vraca 403.
+    /// </summary>
+    public DateTimeOffset? ReferenceLockedAt { get; set; }
+
     /// <summary>Null znaci neodgovoreno.</summary>
     public bool? IsCorrect { get; set; }
 

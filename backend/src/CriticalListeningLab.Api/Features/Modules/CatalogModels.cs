@@ -74,7 +74,14 @@ public sealed record PreviewResponse(
     IReadOnlyList<int>? FrequenciesHz,
     IReadOnlyList<int>? GainsDb,
     double? Q,
-    IReadOnlyList<PracticeVariant>? Variants);
+    IReadOnlyList<PracticeVariant>? Variants,
+    LevelBriefing? Briefing = null);
+
+public sealed record LevelBriefing(
+    ExerciseType ExerciseType,
+    int QuestionCount,
+    int PassThreshold,
+    string Summary);
 
 public sealed record LevelPreviewRef(Guid LevelId, string SegmentKey, int LevelNumber, string Title);
 

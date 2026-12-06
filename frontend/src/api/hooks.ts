@@ -115,10 +115,18 @@ export function useStartSession() {
 
 export function useAnswer(sessionId: string) {
   return useMutation({
-    mutationFn: (body: { index: number; answerKey: string }) =>
+    mutationFn: (body: { index: number; answerKey?: string; answer?: unknown }) =>
       api.post<AnswerView>(`/api/test-sessions/${sessionId}/questions/${body.index}/answer`, {
-        answerKey: body.answerKey
+        answerKey: body.answerKey,
+        answer: body.answer
       })
+  });
+}
+
+export function useLockReference(sessionId: string) {
+  return useMutation({
+    mutationFn: (index: number) =>
+      api.post<void>(`/api/test-sessions/${sessionId}/questions/${index}/lock-reference`)
   });
 }
 

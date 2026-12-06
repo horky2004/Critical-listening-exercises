@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using CriticalListeningLab.Api.Auth;
 using CriticalListeningLab.Api.Data;
+using CriticalListeningLab.Api.Domain;
+using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.TestSessions;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +18,7 @@ public class AudioController(
     AppDbContext db,
     IModuleAccessService access,
     IAudioStorage storage,
+    ITargetAudioRenderer targetRenderer,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("assets/{assetId:guid}")]
@@ -27,9 +30,15 @@ public class AudioController(
             .FirstOrDefaultAsync(a => a.Id == assetId && a.IsEnabled, ct)
                     ?? throw new NotFoundException("Audio asset nije pronaden.");
 
-        if (!await access.IsModuleAvailableAsync(currentUser.Id, asset.AudioSource.Module.Slug, ct))
+        // Pool-eligible asseti dostupni su ako je korisniku dostupan izvor modula ILI bilo koji prosireni modul.
+        var moduleAvailable = await access.IsModuleAvailableAsync(currentUser.Id, asset.AudioSource.Module.Slug, ct);
+        if (!moduleAvailable)
         {
-            throw new ForbiddenException("Modul nije dostupan.", "module-unavailable");
+            var canUseFromPool = asset.IsPoolEligible && await AnyExpandedModuleAvailableAsync(ct);
+            if (!canUseFromPool)
+            {
+                throw new ForbiddenException("Modul nije dostupan.", "module-unavailable");
+            }
         }
 
         return await DeliverAsync(asset.StorageKey, asset.MimeType, cachePublicly: true, ct);
@@ -40,6 +49,7 @@ public class AudioController(
     {
         var question = await db.TestSessionQuestions
             .Include(q => q.TestSession)
+            .ThenInclude(s => s.ExerciseLevel)
             .Include(q => q.AudioAsset)
             .FirstOrDefaultAsync(q => q.AudioToken == audioToken, ct)
                        ?? throw new NotFoundException("Audio pitanja nije pronaden.");
@@ -49,12 +59,39 @@ public class AudioController(
             throw new ForbiddenException("Sesija nije tvoja.", "session-not-owned");
         }
 
+        if (question.TestSession.ExerciseLevel.ExerciseType.IsExpanded())
+        {
+            var wavBytes = await targetRenderer.RenderWavAsync(question, ct);
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers.AcceptRanges = "bytes";
+            return File(wavBytes, "audio/wav", enableRangeProcessing: true);
+        }
+
         if (question.AudioAsset is null || !question.AudioAsset.IsEnabled)
         {
             throw new NotFoundException("Audio pitanja nije pronaden.");
         }
 
         return await DeliverAsync(question.AudioAsset.StorageKey, question.AudioAsset.MimeType, cachePublicly: false, ct);
+    }
+
+    private async Task<bool> AnyExpandedModuleAvailableAsync(CancellationToken ct)
+    {
+        var expandedSlugs = await db.ExerciseLevels.AsNoTracking()
+            .Where(l => l.IsEnabled && (int)l.ExerciseType >= 3)
+            .Select(l => l.Segment.Module.Slug)
+            .Distinct()
+            .ToListAsync(ct);
+
+        foreach (var slug in expandedSlugs)
+        {
+            if (await access.IsModuleAvailableAsync(currentUser.Id, slug, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task<IActionResult> DeliverAsync(

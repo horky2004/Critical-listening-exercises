@@ -11,6 +11,9 @@ public class TestSessionQuestionConfiguration : IEntityTypeConfiguration<TestSes
         builder.HasKey(q => q.Id);
 
         builder.Property(q => q.PromptJson).HasColumnType("jsonb").IsRequired();
+        builder.Property(q => q.TargetJson).HasColumnType("jsonb");
+        builder.Property(q => q.StudentAnswerJson).HasColumnType("jsonb");
+        builder.Property(q => q.EvaluationJson).HasColumnType("jsonb");
 
         builder.Property(q => q.CorrectAnswerKey).HasMaxLength(100).IsRequired();
         builder.Property(q => q.StudentAnswerKey).HasMaxLength(100);

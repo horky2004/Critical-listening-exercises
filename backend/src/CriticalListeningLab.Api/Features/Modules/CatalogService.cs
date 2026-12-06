@@ -45,12 +45,13 @@ public class CatalogService(
         foreach (var source in module.AudioSources.Where(s => s.IsEnabled).OrderBy(s => s.SortOrder))
         {
             var available = await access.IsSourceAvailableAsync(userId, moduleSlug, source.Slug, ct);
+            var hasPractice = module.Slug is "eq" or "compression";
             sources.Add(new SourceListItem(
                 source.Slug,
                 source.Name,
                 passed.GetValueOrDefault(source.Id),
                 levelCount,
-                HasPracticeMode: true,
+                HasPracticeMode: hasPractice,
                 available,
                 available ? null : "IntroRequired"));
         }
@@ -110,7 +111,14 @@ public class CatalogService(
             return EqPractice(moduleRef, sourceRef, module, source);
         }
 
-        return CompressionPractice(moduleRef, sourceRef, module, source);
+        if (module.Slug == "compression")
+        {
+            return CompressionPractice(moduleRef, sourceRef, module, source);
+        }
+
+        return new PracticeResponse(
+            moduleRef, sourceRef, "none",
+            Audio: null, FrequenciesHz: null, GainsDb: null, Q: null, Variants: null);
     }
 
     public async Task<PreviewResponse> GetPreviewAsync(
@@ -145,7 +153,12 @@ public class CatalogService(
             return EqLevelPreview(moduleRef, sourceRef, levelRef, pair.level, source);
         }
 
-        return CompressionLevelPreview(moduleRef, sourceRef, levelRef, pair.level, source);
+        if (pair.level.ExerciseType == ExerciseType.CompressionChoice)
+        {
+            return CompressionLevelPreview(moduleRef, sourceRef, levelRef, pair.level, source);
+        }
+
+        return ExpandedLevelPreview(moduleRef, sourceRef, levelRef, pair.level);
     }
 
     public async Task<IntroResponse> GetIntroAsync(
@@ -439,5 +452,46 @@ public class CatalogService(
         return new PreviewResponse(
             moduleRef, sourceRef, levelRef, "compressionVariants",
             Audio: null, FrequenciesHz: null, GainsDb: null, Q: null, variants);
+    }
+
+    private static PreviewResponse ExpandedLevelPreview(
+        ModuleRef moduleRef, SourceRef sourceRef, LevelPreviewRef levelRef, ExerciseLevel level)
+    {
+        var summary = level.ExerciseType switch
+        {
+            ExerciseType.EqBoostFrequency =>
+                "Usporedi izvorni i procesirani zvuk pa na logaritamskoj frekvencijskoj skali (20 Hz – 20 kHz) pronađi frekvenciju pojačanja (boost).",
+            ExerciseType.EqCutFrequency =>
+                "Usporedi izvorni i procesirani zvuk pa na logaritamskoj frekvencijskoj skali (20 Hz – 20 kHz) pronađi frekvenciju gušenja (cut).",
+            ExerciseType.StereoPan =>
+                "Poslušaj poziciju signala u stereo polju i procijeni položaj od -100 (lijevo) do +100 (desno).",
+            ExerciseType.GainDifference =>
+                "Usporedi izvorni i obrađeni signal i procijeni promjenu glasnoće u rasponu od -12 dB do +12 dB.",
+            ExerciseType.EqMatch =>
+                "Poslušaj ciljani EQ zvuk i podesi vlastite filtre kako bi što vjernije rekreirao njegov frekvencijski odziv.",
+            ExerciseType.DelayTimeChoice =>
+                "Poslušaj zvuk s delay efektom (uz mogućnost usporedbe s izvornim) i odaberi točno vrijeme kašnjenja.",
+            ExerciseType.CompressionMatch =>
+                "Poslušaj ciljani komprimirani zvuk i podesi otključane parametre kompresora uz slobodno A/B uspoređivanje i podešavanje izlazne glasnoće.",
+            ExerciseType.RoughMixMemory =>
+                "Poslušaj ciljani miks četiriju stemova, zatim zaključaj referencu i po sjećanju rekreiraj relativne glasnoće stemova.",
+            _ => "Riješi zadatak kritičkog slušanja."
+        };
+
+        return new PreviewResponse(
+            moduleRef,
+            sourceRef,
+            levelRef,
+            "briefing",
+            Audio: null,
+            FrequenciesHz: null,
+            GainsDb: null,
+            Q: null,
+            Variants: null,
+            Briefing: new LevelBriefing(
+                level.ExerciseType,
+                level.QuestionCount,
+                level.PassThreshold,
+                summary));
     }
 }

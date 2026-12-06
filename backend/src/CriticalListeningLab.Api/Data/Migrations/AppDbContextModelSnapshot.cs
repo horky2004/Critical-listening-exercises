@@ -33,6 +33,16 @@ namespace CriticalListeningLab.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("audio_source_id");
 
+                    b.Property<int?>("Category")
+                        .HasColumnType("integer")
+                        .HasColumnName("category");
+
+                    b.Property<int>("ChannelCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2)
+                        .HasColumnName("channel_count");
+
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
@@ -45,6 +55,12 @@ namespace CriticalListeningLab.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_enabled");
 
+                    b.Property<bool>("IsPoolEligible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_pool_eligible");
+
                     b.Property<string>("MimeType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -54,6 +70,16 @@ namespace CriticalListeningLab.Api.Data.Migrations
                     b.Property<int>("SampleRate")
                         .HasColumnType("integer")
                         .HasColumnName("sample_rate");
+
+                    b.Property<string>("StemGroupKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("stem_group_key");
+
+                    b.Property<string>("StemRole")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("stem_role");
 
                     b.Property<string>("StorageKey")
                         .IsRequired()
@@ -506,6 +532,10 @@ namespace CriticalListeningLab.Api.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("correct_answer_key");
 
+                    b.Property<string>("EvaluationJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evaluation_json");
+
                     b.Property<bool?>("IsCorrect")
                         .HasColumnType("boolean")
                         .HasColumnName("is_correct");
@@ -519,10 +549,22 @@ namespace CriticalListeningLab.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("question_index");
 
+                    b.Property<DateTimeOffset?>("ReferenceLockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reference_locked_at");
+
+                    b.Property<string>("StudentAnswerJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("student_answer_json");
+
                     b.Property<string>("StudentAnswerKey")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("student_answer_key");
+
+                    b.Property<string>("TargetJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("target_json");
 
                     b.Property<Guid>("TestSessionId")
                         .HasColumnType("uuid")

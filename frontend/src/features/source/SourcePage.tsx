@@ -13,10 +13,16 @@ export function SourcePage() {
   const intro = useIntro(moduleSlug, sourceSlug);
   const cta = intro.data ? introCta(intro.data) : null;
 
+  const isMixedPool = sourceSlug === "mixed";
+  const showPractice = !isMixedPool && (moduleSlug === "eq" || moduleSlug === "compression");
+
   return (
     <Shell>
-      <Link to={`/modules/${moduleSlug}`} className="text-sm font-medium text-muted transition hover:text-accent">
-        ← {strings.sources}
+      <Link
+        to={isMixedPool ? "/" : `/modules/${moduleSlug}`}
+        className="text-sm font-medium text-muted transition hover:text-accent"
+      >
+        ← {isMixedPool ? strings.dashboard : strings.sources}
       </Link>
       <QueryState isPending={tree.isPending} error={tree.error} onRetry={() => void tree.refetch()}>
         {tree.data && (
@@ -24,11 +30,15 @@ export function SourcePage() {
             <div className="mt-4 mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-accent">{tree.data.module.name}</p>
-                <h1 className="text-3xl font-semibold tracking-tight">{tree.data.source.name}</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">
+                  {isMixedPool ? tree.data.module.name : tree.data.source.name}
+                </h1>
               </div>
-              <Link to={`/modules/${moduleSlug}/sources/${sourceSlug}/practice`}>
-                <Button variant="ghost">{strings.practice}</Button>
-              </Link>
+              {showPractice && (
+                <Link to={`/modules/${moduleSlug}/sources/${sourceSlug}/practice`}>
+                  <Button variant="ghost">{strings.practice}</Button>
+                </Link>
+              )}
             </div>
             {cta && (
               <div className="mb-8 rounded-3xl border border-accent/20 bg-accent/10 p-6 shadow-[var(--surface-shine)]">

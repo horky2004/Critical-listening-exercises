@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CriticalListeningLab.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,15 @@ public class TestSessionsController(ITestSessionService sessions, ICurrentUser c
     [HttpPost("{sessionId:guid}/questions/{index:int}/answer")]
     public Task<AnswerView> Answer(
         Guid sessionId, int index, AnswerRequest request, CancellationToken ct) =>
-        sessions.AnswerAsync(currentUser.Id, sessionId, index, request.AnswerKey, ct);
+        sessions.AnswerAsync(currentUser.Id, sessionId, index, request.AnswerKey, request.Answer, ct);
+
+    [HttpPost("{sessionId:guid}/questions/{index:int}/lock-reference")]
+    public async Task<IActionResult> LockReference(
+        Guid sessionId, int index, CancellationToken ct)
+    {
+        await sessions.LockReferenceAsync(currentUser.Id, sessionId, index, ct);
+        return NoContent();
+    }
 
     [HttpPost("{sessionId:guid}/abandon")]
     public async Task<IActionResult> Abandon(Guid sessionId, CancellationToken ct)
@@ -36,4 +45,4 @@ public class TestSessionsController(ITestSessionService sessions, ICurrentUser c
 
 public sealed record StartSessionRequest(string ModuleSlug, string SourceSlug, Guid LevelId);
 
-public sealed record AnswerRequest(string AnswerKey);
+public sealed record AnswerRequest(string? AnswerKey = null, JsonElement? Answer = null);

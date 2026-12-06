@@ -291,9 +291,21 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
             .ThenInclude(s => s.Levels)
             .ToListAsync(ct);
 
-        return modules.Sum(m =>
-            m.Segments.SelectMany(s => s.Levels).Count(l => l.IsEnabled)
-            * m.AudioSources.Count(s => s.IsEnabled));
+        var total = 0;
+        foreach (var module in modules)
+        {
+            var enabledSources = module.AudioSources.Where(s => s.IsEnabled).ToList();
+            foreach (var source in enabledSources)
+            {
+                var includeIntro = Data.Seed.CatalogSeeder.FrequencyIntroAppliesTo(module.Slug, source.Slug);
+                total += module.Segments
+                    .Where(seg => includeIntro || Data.Seed.CatalogSeeder.IsClassicSegment(seg.Key))
+                    .SelectMany(seg => seg.Levels)
+                    .Count(l => l.IsEnabled);
+            }
+        }
+
+        return total;
     }
 
     private async Task DeactivateOthersAsync(Guid? exceptId, CancellationToken ct)

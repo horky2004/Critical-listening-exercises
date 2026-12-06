@@ -1,3 +1,5 @@
+using System.Text.Json;
+using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Questions;
 
 namespace CriticalListeningLab.Api.Features.TestSessions;
@@ -17,7 +19,14 @@ public sealed record SessionView(
 
 public sealed record ModuleRef(string Slug, string Name);
 public sealed record SourceRef(string Slug, string Name);
-public sealed record LevelRef(Guid LevelId, string SegmentKey, int LevelNumber, string Title);
+public sealed record LevelRef(
+    Guid LevelId,
+    string SegmentKey,
+    int LevelNumber,
+    string Title,
+    ExerciseType ExerciseType = ExerciseType.EqFrequency);
+
+public sealed record StemAudioView(string Role, string Label, string Url);
 
 public sealed record QuestionView(
     int QuestionIndex,
@@ -25,7 +34,12 @@ public sealed record QuestionView(
     string Prompt,
     IReadOnlyList<AnswerOption> AnswerOptions,
     AudioView Audio,
-    EqBandPrompt? Eq);
+    EqBandPrompt? Eq,
+    ExerciseType ExerciseType = ExerciseType.EqFrequency,
+    AudioView? DryAudio = null,
+    IReadOnlyList<StemAudioView>? StemAudios = null,
+    bool ReferenceLocked = false,
+    JsonElement? PromptPayload = null);
 
 public sealed record AudioView(string Url, bool Loop);
 
@@ -35,7 +49,9 @@ public sealed record AnswerView(
     int AnsweredCount,
     int CorrectSoFar,
     QuestionView? NextQuestion,
-    SessionResultView? Result);
+    SessionResultView? Result,
+    JsonElement? Evaluation = null,
+    JsonElement? CorrectTarget = null);
 
 public sealed record SessionResultView(
     int CorrectAnswers,
@@ -56,4 +72,7 @@ public sealed record UnlockedLevelView(
 public sealed record QuestionPromptJson(
     string Prompt,
     IReadOnlyList<AnswerOption> AnswerOptions,
-    EqBandPrompt? Eq);
+    EqBandPrompt? Eq,
+    JsonElement? Payload = null,
+    bool HasDryAudio = false,
+    IReadOnlyList<StemAudioRef>? Stems = null);

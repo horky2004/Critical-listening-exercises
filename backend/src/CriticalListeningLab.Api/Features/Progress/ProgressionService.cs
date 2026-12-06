@@ -79,7 +79,7 @@ public class ProgressionService(AppDbContext db, TimeProvider time) : IProgressi
         {
             // Paralelna finalizacija: unique indeks, retry kao update.
             db.ChangeTracker.Clear();
-            return await ApplyTestResultAsync(userId, audioSourceId, levelId, correctAnswers, ct);
+            return await ApplyTestResultAsync(userId, audioSourceId, levelId, correctAnswers, ct, passThreshold);
         }
 
         var afterProgress = new Dictionary<Guid, ProgressSnapshot>(snapshot.Progress)

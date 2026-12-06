@@ -4,22 +4,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
 import { invalidateProgress, useAbandon, useAnswer, useSession, useSources, useStartSession, useTree } from "../../api/hooks";
 import type { AnswerView, QuestionView, SessionResultView, SessionView, TreeResponse } from "../../api/types";
-import { audioFailureMessage } from "../../audio/audioErrors";
-import { useClipPlayer } from "../../audio/useClipPlayer";
-import { useEqEngine } from "../../audio/useEqEngine";
-import { useListenHotkeys } from "../../audio/useListenHotkeys";
-import { useListenVolume } from "../../audio/useListenVolume";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EqExerciseLayout } from "../../components/MnemonicCheatSheet";
 import { QueryState } from "../../components/QueryState";
 import { ScoreDot } from "../../components/ScoreDot";
 import { Shell } from "../../components/Shell";
-import { EqListenBar } from "../listen/EqListenBar";
-import { EqMoveGraph } from "../listen/EqMoveGraph";
-import { SignalCompare } from "../listen/SignalCompare";
 import { hasFrequencyIntro, musicalEqSourceSlugs } from "../intro/introFlow";
 import { strings } from "../../lib/strings";
+import { CompressionMatchQuestion } from "./CompressionMatchQuestion";
+import { DiscreteChoiceQuestion } from "./DiscreteChoiceQuestion";
+import { EqFrequencySweepQuestion } from "./EqFrequencySweepQuestion";
+import { EqMatchQuestion } from "./EqMatchQuestion";
+import type { QuestionRendererProps } from "./ExerciseRendererProps";
+import { GainDifferenceQuestion } from "./GainDifferenceQuestion";
+import { RoughMixQuestion } from "./RoughMixQuestion";
+import { StereoPanQuestion } from "./StereoPanQuestion";
 
 export function TestPage() {
   const { moduleSlug = "", sourceSlug = "", levelId, sessionId } = useParams();
@@ -45,7 +45,6 @@ export function TestPage() {
           isPending={start.isPending || !start.isError}
           error={start.error ? new Error(startErrorMessage(start.error)) : null}
           onRetry={() => {
-            started.current = false;
             started.current = true;
             start.mutate(
               { moduleSlug, sourceSlug, levelId: levelId ?? "" },
@@ -96,10 +95,10 @@ function SessionBody({ session, onAbandon }: { session: SessionView; onAbandon: 
     return <p className="text-muted">{strings.error}</p>;
   }
 
-  return <QuestionBlock session={session} initial={session.currentQuestion} onAbandon={onAbandon} />;
+  return <TestSessionShell session={session} initial={session.currentQuestion} onAbandon={onAbandon} />;
 }
 
-function QuestionBlock({
+function TestSessionShell({
   session,
   initial,
   onAbandon
@@ -112,101 +111,17 @@ function QuestionBlock({
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(initial);
   const [feedback, setFeedback] = useState<AnswerView | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
   const [correctSoFar, setCorrectSoFar] = useState(session.correctSoFar ?? 0);
-  const engine = useEqEngine();
-  const clip = useClipPlayer();
-  const [playing, setPlaying] = useState(false);
-  const [source, setSource] = useState(false);
-  const [audioReady, setAudioReady] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-  const [volume, setVolume] = useListenVolume();
   const [showResult, setShowResult] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const continueRef = useRef<HTMLButtonElement>(null);
-  const locked = Boolean(feedback);
-  const isEq = Boolean(question.eq);
 
-  useEffect(() => {
-    let cancelled = false;
-    setAudioReady(false);
-    setAudioError(null);
-    setPlaying(false);
-    const load = isEq
-      ? engine.load(question.audio.url).then(() => {
-          if (!cancelled && question.eq) {
-            engine.setBand(question.eq);
-          }
-        })
-      : clip.load(question.audio.url);
-    void load
-      .then(() => {
-        if (!cancelled) {
-          setAudioReady(true);
-        }
-      })
-      .catch((cause) => {
-        if (!cancelled) {
-          setAudioError(audioFailureMessage(cause));
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [clip, engine, isEq, question.audio.url]);
-
-  useEffect(() => {
-    if (question.eq) {
-      engine.setBand(question.eq);
-    }
-  }, [engine, question.eq?.frequencyHz, question.eq?.gainDb, question.eq?.q]);
-
-  function hearSource(next: boolean) {
-    setSource(next);
-    engine.setBypass(next);
-  }
-
-  function play() {
-    if (!audioReady) {
+  function submitAnswer(payload: { answerKey?: string; answer?: unknown }) {
+    if (feedback || answer.isPending) {
       return;
     }
-    if (question.eq) {
-      engine.setBand(question.eq);
-      engine.setVolume(volume);
-      engine.setBypass(source);
-      void engine
-        .play()
-        .then(() => setPlaying(true))
-        .catch((cause) => setAudioError(audioFailureMessage(cause)));
-      return;
-    }
-    clip.setVolume(volume);
-    void clip
-      .play()
-      .then(() => setPlaying(true))
-      .catch((cause) => setAudioError(audioFailureMessage(cause)));
-  }
-
-  function stop() {
-    engine.stop();
-    clip.stop();
-    setPlaying(false);
-  }
-
-  useListenHotkeys({
-    enabled: audioReady && !showResult && !confirmAbandon,
-    onTogglePlay: () => (playing ? stop() : play()),
-    onToggleCompare: isEq ? () => hearSource(!source) : undefined,
-    advanceTarget: continueRef
-  });
-
-  function submit(answerKey: string) {
-    if (locked || answer.isPending) {
-      return;
-    }
-    setPicked(answerKey);
     answer.mutate(
-      { index: question.questionIndex, answerKey },
+      { index: question.questionIndex, ...payload },
       {
         onSuccess: (data) => {
           setFeedback(data);
@@ -219,125 +134,100 @@ function QuestionBlock({
     );
   }
 
+  function handleContinue() {
+    if (!feedback) {
+      return;
+    }
+    if (feedback.nextQuestion) {
+      setQuestion(feedback.nextQuestion);
+      setFeedback(null);
+      return;
+    }
+    setShowResult(true);
+  }
+
   if (showResult && feedback?.result) {
     return <ResultBlock session={session} result={feedback.result} />;
   }
 
+  const rendererProps: QuestionRendererProps = {
+    session,
+    question,
+    feedback,
+    submitting: answer.isPending,
+    submitError: answer.error ? answer.error.message : null,
+    onSubmitAnswer: submitAnswer,
+    onContinue: handleContinue,
+    continueRef,
+    hotkeysDisabled: showResult || confirmAbandon
+  };
+
   return (
     <EqExerciseLayout frequenciesHz={eqSheetFrequencies(session, question)}>
-    <div className="mx-auto max-w-4xl">
-      <div className="mb-2 flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-accent">
-            {session.module.name} · {session.source.name} · {session.level.title}
-          </p>
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-2 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-accent">
+              {session.module.name}
+              {session.source.slug !== "mixed" ? ` · ${session.source.name}` : ""}
+              {" · "}
+              {session.level.title}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="text-sm font-medium text-muted transition hover:text-bad"
+            onClick={() => setConfirmAbandon(true)}
+          >
+            {strings.abandon}
+          </button>
         </div>
-        <button type="button" className="text-sm font-medium text-muted transition hover:text-bad" onClick={() => setConfirmAbandon(true)}>
-          {strings.abandon}
-        </button>
-      </div>
 
-      <p className="tabular text-sm font-medium text-muted">
-        {strings.question} {question.questionIndex} {strings.of} {question.questionCount}
-        {" · "}
-        {correctSoFar} {strings.of} {question.questionCount}
-      </p>
-      <h2 className="mt-2 text-3xl font-semibold tracking-tight text-center">{question.prompt}</h2>
+        <p className="tabular text-sm font-medium text-muted">
+          {strings.question} {question.questionIndex} {strings.of} {question.questionCount}
+          {" · "}
+          {correctSoFar} {strings.of} {question.questionCount}
+        </p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-center">{question.prompt}</h2>
 
-      <div className="mt-5 space-y-3">
-        <EqListenBar
-          playing={playing}
-          disabled={!audioReady}
-          error={audioError}
-          volume={volume}
-          onPlay={play}
-          onStop={stop}
-          onVolumeChange={(next) => {
-            setVolume(next);
-            engine.setVolume(next);
-            clip.setVolume(next);
+        <ExerciseQuestionRouter {...rendererProps} />
+
+        <ConfirmDialog
+          open={confirmAbandon}
+          title={strings.abandonConfirmTitle}
+          body={strings.abandonConfirm}
+          cancelLabel={strings.abandonStay}
+          confirmLabel={strings.abandon}
+          onCancel={() => setConfirmAbandon(false)}
+          onConfirm={() => {
+            setConfirmAbandon(false);
+            onAbandon();
           }}
         />
-        {question.eq ? (
-          <SignalCompare source={source} disabled={!audioReady} onSelect={hearSource} />
-        ) : (
-          <p className="text-center text-sm text-muted">{strings.listenShortcutsClip}</p>
-        )}
       </div>
-
-      <div className={`mt-6 grid grid-cols-2 gap-4 ${answerGridColumns(question.answerOptions.length)}`}>
-        {question.answerOptions.map((option) => {
-          const isCorrect = feedback?.correctAnswerKey === option.key;
-          const isPicked = picked === option.key;
-          const isWrongPick = Boolean(feedback && isPicked && !feedback.isCorrect);
-          const verdict = isPicked && feedback
-            ? feedback.isCorrect
-              ? strings.correct
-              : strings.incorrect
-            : null;
-          return (
-            <button
-              key={option.key}
-              type="button"
-              disabled={locked || answer.isPending}
-              onClick={() => submit(option.key)}
-              className={`rounded-2xl border px-5 py-6 text-left transition duration-150 ${
-                isCorrect
-                  ? "border-good bg-good/12 text-good"
-                  : isWrongPick
-                    ? "border-bad bg-bad/12 text-bad"
-                    : "border-line bg-panel hover:border-accent/40 hover:shadow-[var(--lift-answer)]"
-              }`}
-            >
-              <span className="flex w-full items-baseline justify-between gap-3">
-                <span className="text-xl font-semibold tracking-tight">{option.label}</span>
-                {verdict && <span className="shrink-0 text-sm font-semibold">{verdict}</span>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {feedback && (
-        <div className="mt-6 space-y-4">
-          <Button
-            ref={continueRef}
-            className="w-full py-3.5 text-base"
-            onClick={() => {
-              if (feedback.nextQuestion) {
-                setQuestion(feedback.nextQuestion);
-                setFeedback(null);
-                setPicked(null);
-                hearSource(false);
-                return;
-              }
-              stop();
-              setShowResult(true);
-            }}
-          >
-            {feedback.nextQuestion ? strings.next : strings.finishTest}
-          </Button>
-          {question.eq && <EqMoveGraph band={question.eq} />}
-        </div>
-      )}
-
-      {answer.error && <p className="mt-4 text-sm text-bad">{answer.error.message}</p>}
-
-      <ConfirmDialog
-        open={confirmAbandon}
-        title={strings.abandonConfirmTitle}
-        body={strings.abandonConfirm}
-        cancelLabel={strings.abandonStay}
-        confirmLabel={strings.abandon}
-        onCancel={() => setConfirmAbandon(false)}
-        onConfirm={() => {
-          setConfirmAbandon(false);
-          onAbandon();
-        }}
-      />
-    </div>
     </EqExerciseLayout>
   );
+}
+
+function ExerciseQuestionRouter(props: QuestionRendererProps) {
+  const exerciseType = props.question.exerciseType ?? props.session.level.exerciseType;
+  switch (exerciseType) {
+    case "EqBoostFrequency":
+    case "EqCutFrequency":
+      return <EqFrequencySweepQuestion {...props} />;
+    case "StereoPan":
+      return <StereoPanQuestion {...props} />;
+    case "GainDifference":
+      return <GainDifferenceQuestion {...props} />;
+    case "EqMatch":
+      return <EqMatchQuestion {...props} />;
+    case "CompressionMatch":
+      return <CompressionMatchQuestion {...props} />;
+    case "RoughMixMemory":
+      return <RoughMixQuestion {...props} />;
+    default:
+      return <DiscreteChoiceQuestion {...props} />;
+  }
 }
 
 function ResultBlock({
@@ -384,7 +274,8 @@ function ResultBlock({
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <p className="text-sm font-medium text-accent">
-          {session.module.name} · {session.source.name}
+          {session.module.name}
+          {session.source.slug !== "mixed" ? ` · ${session.source.name}` : ""}
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{session.level.title}</h1>
       </div>
@@ -418,7 +309,7 @@ function ResultBlock({
               className="block w-full rounded-xl border border-line bg-panel px-4 py-3 transition hover:border-accent/50 hover:shadow-[var(--lift-row)]"
             >
               <p className="text-sm font-semibold tracking-tight">
-                {level.sourceName} - {level.title}
+                {level.sourceSlug === "mixed" ? level.title : `${level.sourceName} - ${level.title}`}
               </p>
             </Link>
           ))}
@@ -523,16 +414,6 @@ function eqSheetFrequencies(session: SessionView, question: QuestionView): numbe
     )
   ];
   return fromOptions.length > 0 ? fromOptions : null;
-}
-
-function answerGridColumns(count: number): string {
-  if (count <= 2) {
-    return "";
-  }
-  if (count === 3) {
-    return "sm:grid-cols-3";
-  }
-  return "sm:grid-cols-4";
 }
 
 function sourcePath(session: SessionView, toIntro: boolean): string {

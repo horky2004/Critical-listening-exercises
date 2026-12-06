@@ -64,6 +64,13 @@ function PreviewBody({
   preview: PreviewResponse;
   onStartTest: () => void;
 }) {
+  const hint =
+    preview.mode === "eqBand"
+      ? strings.previewHint
+      : preview.mode === "compressionVariants"
+        ? strings.previewHintCompression
+        : preview.briefing?.summary ?? "";
+
   const body = (
     <div className="mx-auto mt-2 max-w-4xl space-y-8">
       <div>
@@ -71,11 +78,24 @@ function PreviewBody({
           {preview.module.name} · {preview.source.name}
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{preview.level.title}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-          {preview.mode === "eqBand" ? strings.previewHint : strings.previewHintCompression}
-        </p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">{hint}</p>
       </div>
-      {preview.mode === "eqBand" ? <EqPreview preview={preview} /> : <CompressionPreview preview={preview} />}
+      {preview.mode === "eqBand" && <EqPreview preview={preview} />}
+      {preview.mode === "compressionVariants" && <CompressionPreview preview={preview} />}
+      {preview.mode === "briefing" && preview.briefing && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-line bg-panel p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Broj zadataka</p>
+            <p className="tabular mt-2 text-2xl font-semibold">{preview.briefing.questionCount}</p>
+          </div>
+          <div className="rounded-2xl border border-line bg-panel p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Prag za prolaz</p>
+            <p className="tabular mt-2 text-2xl font-semibold">
+              {preview.briefing.passThreshold} / {preview.briefing.questionCount}
+            </p>
+          </div>
+        </div>
+      )}
       <Button className="w-full" onClick={onStartTest}>
         {strings.startTest}
       </Button>

@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { useSources } from "../../api/hooks";
 import { Card } from "../../components/Card";
 import { ProgressBar } from "../../components/ProgressBar";
@@ -9,6 +9,12 @@ import { strings } from "../../lib/strings";
 export function ModulePage() {
   const { moduleSlug = "" } = useParams();
   const sources = useSources(moduleSlug);
+
+  // Prosireni moduli koriste jedan zajednicki nasumicni bazen izvora ("mixed"),
+  // pa preskacemo ekran odabira izvora i vodimo studenta izravno na stablo razina.
+  if (sources.data?.sources.length === 1 && sources.data.sources[0].slug === "mixed") {
+    return <Navigate to={`/modules/${moduleSlug}/sources/mixed`} replace />;
+  }
   const intro =
     moduleSlug === "eq"
       ? strings.eqModuleIntro

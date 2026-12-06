@@ -35,5 +35,20 @@ public class AudioAsset
     /// </summary>
     public double? IntegratedLufs { get; set; }
 
+    /// <summary>Kategorija izvora za nasumicni odabir u prosirenim vjezbama.</summary>
+    public AudioCategory? Category { get; set; }
+
+    /// <summary>Broj kanala (1 = mono, 2 = stereo).</summary>
+    public int ChannelCount { get; set; } = 2;
+
+    /// <summary>Kljuc grupe vremenski poravnatih stemova za EX08 (npr. "song-01").</summary>
+    public string? StemGroupKey { get; set; }
+
+    /// <summary>Uloga stema unutar grupe za EX08 ("drums", "guitar", "bass", "vocal").</summary>
+    public string? StemRole { get; set; }
+
+    /// <summary>Oznacava smije li se asset birati iz zajednickog bazena za prosirene vjezbe.</summary>
+    public bool IsPoolEligible { get; set; }
+
     public bool IsEnabled { get; set; }
 }

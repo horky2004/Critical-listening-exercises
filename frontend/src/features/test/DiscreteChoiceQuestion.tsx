@@ -1,0 +1,232 @@
+import { useEffect, useState } from "react";
+import { audioFailureMessage } from "../../audio/audioErrors";
+import { useClipPlayer } from "../../audio/useClipPlayer";
+import { useDualTrackAb } from "../../audio/useDualTrackAb";
+import { useEqEngine } from "../../audio/useEqEngine";
+import { useListenHotkeys } from "../../audio/useListenHotkeys";
+import { useListenVolume } from "../../audio/useListenVolume";
+import { Button } from "../../components/Button";
+import { EqListenBar } from "../listen/EqListenBar";
+import { EqMoveGraph } from "../listen/EqMoveGraph";
+import { SignalCompare } from "../listen/SignalCompare";
+import { strings } from "../../lib/strings";
+import type { QuestionRendererProps } from "./ExerciseRendererProps";
+
+export function DiscreteChoiceQuestion({
+  question,
+  feedback,
+  submitting,
+  submitError,
+  onSubmitAnswer,
+  onContinue,
+  continueRef,
+  hotkeysDisabled
+}: QuestionRendererProps) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const engine = useEqEngine();
+  const clip = useClipPlayer();
+  const dual = useDualTrackAb();
+  const [playing, setPlaying] = useState(false);
+  const [source, setSource] = useState(false);
+  const [audioReady, setAudioReady] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [volume, setVolume] = useListenVolume();
+
+  const locked = Boolean(feedback);
+  const isEq = Boolean(question.eq);
+  const isDualAb = !isEq && Boolean(question.dryAudio);
+  const hasCompare = isEq || isDualAb;
+
+  useEffect(() => {
+    setPicked(null);
+    setSource(false);
+  }, [question.questionIndex]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAudioReady(false);
+    setAudioError(null);
+    setPlaying(false);
+    const load = isEq
+      ? engine.load(question.audio.url).then(() => {
+          if (!cancelled && question.eq) {
+            engine.setBand(question.eq);
+          }
+        })
+      : isDualAb
+        ? dual.load(question.audio.url, question.dryAudio?.url)
+        : clip.load(question.audio.url);
+    void load
+      .then(() => {
+        if (!cancelled) {
+          setAudioReady(true);
+        }
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setAudioError(audioFailureMessage(cause));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clip, dual, engine, isDualAb, isEq, question.audio.url, question.dryAudio?.url]);
+
+  useEffect(() => {
+    if (question.eq) {
+      engine.setBand(question.eq);
+    }
+  }, [engine, question.eq?.frequencyHz, question.eq?.gainDb, question.eq?.q]);
+
+  function hearSource(next: boolean) {
+    setSource(next);
+    if (isEq) {
+      engine.setBypass(next);
+    } else if (isDualAb) {
+      dual.setHearDry(next);
+    }
+  }
+
+  function play() {
+    if (!audioReady) {
+      return;
+    }
+    if (question.eq) {
+      engine.setBand(question.eq);
+      engine.setVolume(volume);
+      engine.setBypass(source);
+      void engine
+        .play()
+        .then(() => setPlaying(true))
+        .catch((cause) => setAudioError(audioFailureMessage(cause)));
+      return;
+    }
+    if (isDualAb) {
+      dual.setVolume(volume);
+      dual.setHearDry(source);
+      void dual
+        .play()
+        .then(() => setPlaying(true))
+        .catch((cause) => setAudioError(audioFailureMessage(cause)));
+      return;
+    }
+    clip.setVolume(volume);
+    void clip
+      .play()
+      .then(() => setPlaying(true))
+      .catch((cause) => setAudioError(audioFailureMessage(cause)));
+  }
+
+  function stop() {
+    engine.stop();
+    clip.stop();
+    dual.stop();
+    setPlaying(false);
+  }
+
+  useListenHotkeys({
+    enabled: audioReady && !hotkeysDisabled,
+    onTogglePlay: () => (playing ? stop() : play()),
+    onToggleCompare: hasCompare ? () => hearSource(!source) : undefined,
+    advanceTarget: continueRef
+  });
+
+  function submit(answerKey: string) {
+    if (locked || submitting) {
+      return;
+    }
+    setPicked(answerKey);
+    onSubmitAnswer({ answerKey });
+  }
+
+  return (
+    <>
+      <div className="mt-5 space-y-3">
+        <EqListenBar
+          playing={playing}
+          disabled={!audioReady}
+          error={audioError}
+          volume={volume}
+          onPlay={play}
+          onStop={stop}
+          onVolumeChange={(next) => {
+            setVolume(next);
+            engine.setVolume(next);
+            clip.setVolume(next);
+            dual.setVolume(next);
+          }}
+        />
+        {hasCompare ? (
+          <SignalCompare source={source} disabled={!audioReady} onSelect={hearSource} />
+        ) : (
+          <p className="text-center text-sm text-muted">{strings.listenShortcutsClip}</p>
+        )}
+      </div>
+
+      <div className={`mt-6 grid grid-cols-2 gap-4 ${answerGridColumns(question.answerOptions.length)}`}>
+        {question.answerOptions.map((option) => {
+          const isCorrect = feedback?.correctAnswerKey === option.key;
+          const isPicked = picked === option.key;
+          const isWrongPick = Boolean(feedback && isPicked && !feedback.isCorrect);
+          const verdict = isPicked && feedback
+            ? feedback.isCorrect
+              ? strings.correct
+              : strings.incorrect
+            : null;
+          return (
+            <button
+              key={option.key}
+              type="button"
+              disabled={locked || submitting}
+              onClick={() => submit(option.key)}
+              className={`rounded-2xl border px-5 py-6 text-left transition duration-150 ${
+                isCorrect
+                  ? "border-good bg-good/12 text-good"
+                  : isWrongPick
+                    ? "border-bad bg-bad/12 text-bad"
+                    : "border-line bg-panel hover:border-accent/40 hover:shadow-[var(--lift-answer)]"
+              }`}
+            >
+              <span className="flex w-full items-baseline justify-between gap-3">
+                <span className="text-xl font-semibold tracking-tight">{option.label}</span>
+                {verdict && <span className="shrink-0 text-sm font-semibold">{verdict}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {feedback && (
+        <div className="mt-6 space-y-4">
+          <Button
+            ref={continueRef}
+            className="w-full py-3.5 text-base"
+            onClick={() => {
+              if (!feedback.nextQuestion) {
+                stop();
+              } else {
+                hearSource(false);
+              }
+              onContinue();
+            }}
+          >
+            {feedback.nextQuestion ? strings.next : strings.finishTest}
+          </Button>
+          {question.eq && <EqMoveGraph band={question.eq} />}
+        </div>
+      )}
+
+      {submitError && <p className="mt-4 text-sm text-bad">{submitError}</p>}
+    </>
+  );
+}
+
+function answerGridColumns(count: number): string {
+  if (count <= 2) {
+    return "";
+  }
+  if (count === 3) {
+    return "sm:grid-cols-3";
+  }
+  return "sm:grid-cols-4";
+}

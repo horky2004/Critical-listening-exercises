@@ -1,5 +1,24 @@
 export type LevelStatus = "Locked" | "Unlocked" | "InProgress" | "Completed";
 
+export type ExerciseType =
+  | "EqFrequency"
+  | "EqFrequencyAndDirection"
+  | "CompressionChoice"
+  | "EqBoostFrequency"
+  | "EqCutFrequency"
+  | "StereoPan"
+  | "GainDifference"
+  | "EqMatch"
+  | "DelayTimeChoice"
+  | "CompressionMatch"
+  | "RoughMixMemory";
+
+export type StemAudioView = {
+  role: string;
+  label: string;
+  url: string;
+};
+
 export type MeResponse = {
   id: string;
   email: string;
@@ -68,6 +87,11 @@ export type QuestionView = {
   answerOptions: AnswerOption[];
   audio: { url: string; loop: boolean };
   eq: { frequencyHz: number; gainDb: number; q: number } | null;
+  exerciseType?: ExerciseType;
+  dryAudio?: { url: string; loop: boolean } | null;
+  stemAudios?: StemAudioView[] | null;
+  referenceLocked?: boolean;
+  promptPayload?: Record<string, unknown> | null;
 };
 
 export type SessionResultView = {
@@ -90,7 +114,13 @@ export type SessionView = {
   sessionId: string;
   module: { slug: string; name: string };
   source: { slug: string; name: string };
-  level: { levelId: string; segmentKey: string; levelNumber: number; title: string };
+  level: {
+    levelId: string;
+    segmentKey: string;
+    levelNumber: number;
+    title: string;
+    exerciseType?: ExerciseType;
+  };
   questionCount: number;
   passThreshold: number;
   answeredCount: number;
@@ -107,6 +137,8 @@ export type AnswerView = {
   correctSoFar: number;
   nextQuestion: QuestionView | null;
   result: SessionResultView | null;
+  evaluation?: Record<string, unknown> | null;
+  correctTarget?: Record<string, unknown> | null;
 };
 
 export type IntroQuiz = {
@@ -130,7 +162,7 @@ export type IntroResponse = {
 export type PracticeResponse = {
   module: { slug: string; name: string };
   source: { slug: string; name: string };
-  mode: "eqBand" | "compressionVariants";
+  mode: "eqBand" | "compressionVariants" | "none";
   audio: { assetId: string; url: string; durationMs: number; mimeType: string } | null;
   frequenciesHz: number[] | null;
   gainsDb: number[] | null;
@@ -138,16 +170,24 @@ export type PracticeResponse = {
   variants: { variantSlug: string; label: string; url: string; durationMs: number; mimeType: string }[] | null;
 };
 
+export type LevelBriefing = {
+  exerciseType: ExerciseType;
+  questionCount: number;
+  passThreshold: number;
+  summary: string;
+};
+
 export type PreviewResponse = {
   module: { slug: string; name: string };
   source: { slug: string; name: string };
   level: { levelId: string; segmentKey: string; levelNumber: number; title: string };
-  mode: "eqBand" | "compressionVariants";
+  mode: "eqBand" | "compressionVariants" | "briefing";
   audio: { assetId: string; url: string; durationMs: number; mimeType: string } | null;
   frequenciesHz: number[] | null;
   gainsDb: number[] | null;
   q: number | null;
   variants: { variantSlug: string; label: string; url: string; durationMs: number; mimeType: string }[] | null;
+  briefing?: LevelBriefing | null;
 };
 
 export type ProblemDetails = {
