@@ -49,3 +49,6 @@ $RECYCLE.BIN/
 # Editori
 .idea/
 *.swp
+
+# Ostalo
+notes.txt
