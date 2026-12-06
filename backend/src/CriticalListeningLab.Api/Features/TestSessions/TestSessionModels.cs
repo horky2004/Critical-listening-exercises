@@ -39,7 +39,8 @@ public sealed record QuestionView(
     AudioView? DryAudio = null,
     IReadOnlyList<StemAudioView>? StemAudios = null,
     bool ReferenceLocked = false,
-    JsonElement? PromptPayload = null);
+    JsonElement? PromptPayload = null,
+    JsonElement? ClientDsp = null);
 
 public sealed record AudioView(string Url, bool Loop);
 

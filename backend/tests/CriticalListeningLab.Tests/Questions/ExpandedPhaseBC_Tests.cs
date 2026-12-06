@@ -3,7 +3,6 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.TestSessions;
 
 namespace CriticalListeningLab.Tests.Questions;
@@ -123,128 +122,7 @@ public class ExpandedPhaseBC_Tests
     }
 
     // -------------------------------------------------------------------------
-    // 2. WavCodec roundtrip & DspProcessors sanity tests
-    // -------------------------------------------------------------------------
-
-    [Fact]
-    public void WavCodec_roundtrip_preserves_stereo_pcm_within_16bit_precision()
-    {
-        const int sampleRate = 44100;
-        const int frames = 512;
-        var left = new float[frames];
-        var right = new float[frames];
-        for (var i = 0; i < frames; i++)
-        {
-            left[i] = 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / sampleRate);
-            right[i] = -0.25f * MathF.Cos(2f * MathF.PI * 880f * i / sampleRate);
-        }
-
-        var original = new StereoPcmBuffer(left, right, sampleRate);
-        var wav = WavCodec.Encode16BitWav(original);
-
-        WavCodec.LooksLikeWav(wav).ShouldBeTrue();
-        WavCodec.LooksLikeWav([0x00, 0x01, 0x02]).ShouldBeFalse();
-
-        var decoded = WavCodec.Decode(wav);
-        decoded.SampleRate.ShouldBe(sampleRate);
-        decoded.FrameCount.ShouldBe(frames);
-
-        for (var i = 0; i < frames; i++)
-        {
-            Math.Abs(decoded.Left[i] - original.Left[i]).ShouldBeLessThan(1e-4f);
-            Math.Abs(decoded.Right[i] - original.Right[i]).ShouldBeLessThan(1e-4f);
-        }
-    }
-
-    [Fact]
-    public void DspProcessors_peaking_boost_and_cut_change_energy_at_target_frequency()
-    {
-        var wav = WavCodec.GenerateSyntheticWav(44100, 0.5, [1000.0], peakAmplitude: 0.1f);
-        var dry = WavCodec.Decode(wav);
-        var dryRms = Rms(dry.Left);
-
-        var boosted = DspProcessors.ApplyEqBands(
-            dry, [new EqFilterSpec(EqFilterTypes.Peaking, 1000.0, 9.0, 2.0)]);
-        var cut = DspProcessors.ApplyEqBands(
-            dry, [new EqFilterSpec(EqFilterTypes.Peaking, 1000.0, -9.0, 2.0)]);
-
-        var boostDbDelta = 20.0 * Math.Log10(Rms(boosted.Left) / dryRms);
-        var cutDbDelta = 20.0 * Math.Log10(Rms(cut.Left) / dryRms);
-
-        boostDbDelta.ShouldBeInRange(8.0, 10.0);
-        cutDbDelta.ShouldBeInRange(-10.0, -8.0);
-
-        // Far away frequency should be mostly unaffected by a narrow Q=2.0 band at 1000 Hz.
-        var lowTone = WavCodec.Decode(WavCodec.GenerateSyntheticWav(44100, 0.5, [100.0], peakAmplitude: 0.1f));
-        var lowBoosted = DspProcessors.ApplyEqBands(
-            lowTone, [new EqFilterSpec(EqFilterTypes.Peaking, 1000.0, 9.0, 2.0)]);
-        var offFreqDelta = Math.Abs(20.0 * Math.Log10(Rms(lowBoosted.Left) / Rms(lowTone.Left)));
-        offFreqDelta.ShouldBeLessThan(0.5);
-    }
-
-    [Fact]
-    public void DspProcessors_stereo_pan_balances_left_center_and_right_with_equal_power()
-    {
-        var dry = WavCodec.Decode(WavCodec.GenerateSyntheticWav(44100, 0.25, [440.0], peakAmplitude: 0.2f));
-        var dryRms = Rms(dry.Left);
-
-        var hardLeft = DspProcessors.ApplyStereoPan(dry, -100);
-        var center = DspProcessors.ApplyStereoPan(dry, 0);
-        var hardRight = DspProcessors.ApplyStereoPan(dry, 100);
-
-        Rms(hardLeft.Left).ShouldBe(dryRms, 1e-4);
-        Rms(hardLeft.Right).ShouldBeLessThan(1e-5);
-
-        Rms(hardRight.Right).ShouldBe(dryRms, 1e-4);
-        Rms(hardRight.Left).ShouldBeLessThan(1e-5);
-
-        Rms(center.Left).ShouldBe(Rms(center.Right), 1e-5);
-        // Equal power law: L^2 + R^2 == mono^2
-        var centerPower = Math.Pow(Rms(center.Left), 2) + Math.Pow(Rms(center.Right), 2);
-        centerPower.ShouldBe(dryRms * dryRms, 1e-4);
-    }
-
-    [Fact]
-    public void DspProcessors_gain_difference_scales_amplitude_without_normalization()
-    {
-        var dry = WavCodec.Decode(WavCodec.GenerateSyntheticWav(44100, 0.25, [440.0], peakAmplitude: 0.1f));
-        var dryRms = Rms(dry.Left);
-
-        var louder = DspProcessors.ApplyGainDifference(dry, 6.0);
-        var quieter = DspProcessors.ApplyGainDifference(dry, -6.0);
-
-        (20.0 * Math.Log10(Rms(louder.Left) / dryRms)).ShouldBe(6.0, 0.02);
-        (20.0 * Math.Log10(Rms(quieter.Left) / dryRms)).ShouldBe(-6.0, 0.02);
-    }
-
-    [Fact]
-    public void DspProcessors_compressor_handles_zero_ms_floor_cleanly()
-    {
-        DspProcessors.ZeroMsFloorMs.ShouldBe(0.5);
-
-        var dry = WavCodec.Decode(WavCodec.GenerateSyntheticWav(44100, 0.5, [220.0, 880.0], peakAmplitude: 0.5f, pulsed: true));
-        var compressedZero = DspProcessors.ApplyCompressor(
-            dry, ratio: 8.0, attackMs: 0, releaseMs: 0, thresholdDb: -24.0, kneeDb: 0.0);
-        var compressedNegative = DspProcessors.ApplyCompressor(
-            dry, ratio: 8.0, attackMs: -5, releaseMs: -5, thresholdDb: -24.0, kneeDb: 0.0);
-
-        // No NaNs or Infs when attackMs == 0 / releaseMs == 0
-        compressedZero.Left.ShouldAllBe(s => float.IsFinite(s));
-        compressedZero.Right.ShouldAllBe(s => float.IsFinite(s));
-
-        // Signal above threshold must be attenuated
-        Rms(compressedZero.Left).ShouldBeLessThan(Rms(dry.Left) * 0.7);
-
-        // Both <= 0 ms clamp to the identical ZeroMsFloorMs (0.5 ms)
-        for (var i = 0; i < compressedZero.FrameCount; i++)
-        {
-            compressedZero.Left[i].ShouldBe(compressedNegative.Left[i]);
-            compressedZero.Right[i].ShouldBe(compressedNegative.Right[i]);
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // 3. EqBoostFrequencyGenerator & EqCutFrequencyGenerator
+    // 2. EqBoostFrequencyGenerator & EqCutFrequencyGenerator
     // -------------------------------------------------------------------------
 
     [Fact]
@@ -418,17 +296,6 @@ public class ExpandedPhaseBC_Tests
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
-
-    private static double Rms(float[] samples)
-    {
-        double sum = 0;
-        for (var i = 0; i < samples.Length; i++)
-        {
-            sum += samples[i] * samples[i];
-        }
-
-        return Math.Sqrt(sum / samples.Length);
-    }
 
     private static ExerciseLevel BuildLevel(ExerciseType type, string configJson) => new()
     {

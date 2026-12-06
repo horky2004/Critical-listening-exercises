@@ -36,7 +36,7 @@ public sealed class RoughMixGenerator : IQuestionGenerator
                 maxGainDb = config.MaxGainDb,
                 toleranceRmsDb = config.ToleranceRmsDb,
                 stemGroupKey = groupKey,
-                summingHeadroomDb = Features.Audio.Dsp.DspProcessors.RoughMixSummingHeadroomDb
+                summingHeadroomDb = AudioHeadroom.RoughMixSummingHeadroomDb
             };
 
             questions.Add(new GeneratedQuestion(

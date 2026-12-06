@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLockReference } from "../../api/hooks";
 import { audioFailureMessage } from "../../audio/audioErrors";
-import { useClipPlayer } from "../../audio/useClipPlayer";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
 import { useListenVolume } from "../../audio/useListenVolume";
 import { useStemMixer } from "../../audio/useStemMixer";
@@ -9,6 +8,8 @@ import { Button } from "../../components/Button";
 import { strings } from "../../lib/strings";
 import { EqListenBar } from "../listen/EqListenBar";
 import type { QuestionRendererProps } from "./ExerciseRendererProps";
+
+const EMPTY_MUTED: ReadonlySet<string> = new Set();
 
 function formatDb(value: number): string {
   const fixed = Number(value.toFixed(1));
@@ -38,9 +39,9 @@ export function RoughMixQuestion({
   const maxGainDb = payload.maxGainDb ?? 6;
   const toleranceRmsDb = payload.toleranceRmsDb ?? 2.0;
   const stems = question.stemAudios ?? [];
+  const stemsKey = stems.map((s) => `${s.role}:${s.url}`).join("|");
 
   const lockMutation = useLockReference(session.sessionId);
-  const refClip = useClipPlayer();
   const mixer = useStemMixer();
 
   const [referenceLocked, setReferenceLocked] = useState(Boolean(question.referenceLocked));
@@ -71,6 +72,22 @@ export function RoughMixQuestion({
     }[];
   } | null;
 
+  // Ciljni balans dolazi iz clientDsp u Fazi 1, a nakon predaje odgovora iz evalData (Faza 3)
+  const referenceGainsDb = useMemo(() => {
+    if (evalData?.stems && evalData.stems.length > 0) {
+      return Object.fromEntries(evalData.stems.map((s) => [s.role, s.targetGainDb]));
+    }
+    const dspStems = ((question.clientDsp ?? {}) as {
+      stems?: { role: string; gainDb: number }[];
+    }).stems;
+    if (dspStems && dspStems.length > 0) {
+      return Object.fromEntries(dspStems.map((s) => [s.role, s.gainDb]));
+    }
+    return Object.fromEntries(stems.map((s) => [s.role, 0]));
+  }, [evalData?.stems, question.clientDsp, stemsKey]);
+
+  const hearingReference = !referenceLocked || (locked && reviewSource === "reference");
+
   useEffect(() => {
     setReferenceLocked(Boolean(question.referenceLocked));
   }, [question.questionIndex, question.referenceLocked]);
@@ -81,33 +98,22 @@ export function RoughMixQuestion({
     setSoloRole(null);
     setReviewSource("student");
     setLockError(null);
+    mixer.stop(false);
+    setPlaying(false);
   }, [question.questionIndex]);
 
-  useEffect(() => {
-    mixer.setGains(gainsDb, muted, soloRole);
-  }, [mixer, gainsDb, muted, soloRole]);
-
-  // Faza 1 (prije zaključavanja) učitava referentni miks;
-  // Faza 2 (nakon zaključavanja) učitava 4 stema;
-  // Faza 3 (nakon odgovora) ponovno dopušta i referentni miks i moj miks.
+  // Sva 3 koraka (referenca, miksanje, A/B usporedba) dijele iste 4 cacheirane stem trake.
   useEffect(() => {
     let cancelled = false;
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    refClip.stop(false);
     mixer.stop(false);
 
-    const loadWork = !referenceLocked
-      ? refClip.load(question.audio.url)
-      : locked
-        ? Promise.all([mixer.load(stems), refClip.load(question.audio.url)]).then(() => undefined)
-        : mixer.load(stems);
-
-    void loadWork
+    void mixer
+      .load(stems)
       .then(() => {
         if (!cancelled) {
-          mixer.setGains(gainsDb, muted, soloRole);
           setAudioReady(true);
         }
       })
@@ -120,10 +126,17 @@ export function RoughMixQuestion({
     return () => {
       cancelled = true;
     };
-  }, [question.questionIndex, question.audio.url, referenceLocked, locked]);
+  }, [mixer, stemsKey]);
+
+  useEffect(() => {
+    if (hearingReference) {
+      mixer.setGains(referenceGainsDb, EMPTY_MUTED, null);
+    } else {
+      mixer.setGains(gainsDb, muted, soloRole);
+    }
+  }, [mixer, hearingReference, referenceGainsDb, gainsDb, muted, soloRole]);
 
   function stopAll() {
-    refClip.stop();
     mixer.stop();
     setPlaying(false);
   }
@@ -132,17 +145,11 @@ export function RoughMixQuestion({
     if (!audioReady) {
       return;
     }
-    if (!referenceLocked || (locked && reviewSource === "reference")) {
-      mixer.stop(false);
-      refClip.setVolume(volume);
-      void refClip
-        .play()
-        .then(() => setPlaying(true))
-        .catch((cause) => setAudioError(audioFailureMessage(cause)));
-      return;
+    if (hearingReference) {
+      mixer.setGains(referenceGainsDb, EMPTY_MUTED, null);
+    } else {
+      mixer.setGains(gainsDb, muted, soloRole);
     }
-    refClip.stop(false);
-    mixer.setGains(gainsDb, muted, soloRole);
     mixer.setVolume(volume);
     void mixer
       .play()
@@ -152,19 +159,6 @@ export function RoughMixQuestion({
 
   function switchReviewSource(next: "student" | "reference") {
     setReviewSource(next);
-    if (!playing || !locked) {
-      return;
-    }
-    if (next === "reference") {
-      mixer.stop(false);
-      refClip.setVolume(volume);
-      void refClip.play().catch((cause) => setAudioError(audioFailureMessage(cause)));
-    } else {
-      refClip.stop(false);
-      mixer.setGains(gainsDb, muted, soloRole);
-      mixer.setVolume(volume);
-      void mixer.play().catch((cause) => setAudioError(audioFailureMessage(cause)));
-    }
   }
 
   useListenHotkeys({
@@ -211,7 +205,6 @@ export function RoughMixQuestion({
           onStop={stopAll}
           onVolumeChange={(next) => {
             setVolume(next);
-            refClip.setVolume(next);
             mixer.setVolume(next);
           }}
         />

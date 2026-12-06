@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using CriticalListeningLab.Api.Auth;
 using CriticalListeningLab.Api.Data;
-using CriticalListeningLab.Api.Domain;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.TestSessions;
 using Microsoft.AspNetCore.Authorization;
@@ -18,7 +16,6 @@ public class AudioController(
     AppDbContext db,
     IModuleAccessService access,
     IAudioStorage storage,
-    ITargetAudioRenderer targetRenderer,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("assets/{assetId:guid}")]
@@ -49,7 +46,6 @@ public class AudioController(
     {
         var question = await db.TestSessionQuestions
             .Include(q => q.TestSession)
-            .ThenInclude(s => s.ExerciseLevel)
             .Include(q => q.AudioAsset)
             .FirstOrDefaultAsync(q => q.AudioToken == audioToken, ct)
                        ?? throw new NotFoundException("Audio pitanja nije pronaden.");
@@ -57,14 +53,6 @@ public class AudioController(
         if (question.TestSession.UserId != currentUser.Id)
         {
             throw new ForbiddenException("Sesija nije tvoja.", "session-not-owned");
-        }
-
-        if (question.TestSession.ExerciseLevel.ExerciseType.IsExpanded())
-        {
-            var wavBytes = await targetRenderer.RenderWavAsync(question, ct);
-            Response.Headers.CacheControl = "no-store";
-            Response.Headers.AcceptRanges = "bytes";
-            return File(wavBytes, "audio/wav", enableRangeProcessing: true);
         }
 
         if (question.AudioAsset is null || !question.AudioAsset.IsEnabled)

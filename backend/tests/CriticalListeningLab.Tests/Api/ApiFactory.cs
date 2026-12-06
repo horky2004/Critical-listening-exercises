@@ -2,7 +2,6 @@ using CriticalListeningLab.Api.Auth;
 using CriticalListeningLab.Api.Data;
 using CriticalListeningLab.Api.Data.Seed;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -79,16 +78,36 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
             }
         }
 
-        var synthWav = WavCodec.GenerateSyntheticWav(44100, 0.25, [220.0, 440.0, 1000.0], peakAmplitude: 0.35f, pulsed: true);
+        var dummyWav = BuildMinimalWav();
         foreach (var name in new[] { "full-mix", "drums", "acoustic-guitar", "vocal" })
         {
-            WriteBytes(root, $"pool/{name}.wav", synthWav);
+            WriteBytes(root, $"pool/{name}.wav", dummyWav);
         }
 
         foreach (var role in RoughMixStemRoles.Ordered)
         {
-            WriteBytes(root, $"pool/stems/song-01/{role}.wav", synthWav);
+            WriteBytes(root, $"pool/stems/song-01/{role}.wav", dummyWav);
         }
+    }
+
+    private static byte[] BuildMinimalWav()
+    {
+        // Minimal valid 44-byte RIFF/WAVE header + 16 bytes of silent 16-bit stereo PCM
+        var bytes = new byte[60];
+        "RIFF"u8.CopyTo(bytes.AsSpan(0, 4));
+        BitConverter.TryWriteBytes(bytes.AsSpan(4, 4), bytes.Length - 8);
+        "WAVE"u8.CopyTo(bytes.AsSpan(8, 4));
+        "fmt "u8.CopyTo(bytes.AsSpan(12, 4));
+        BitConverter.TryWriteBytes(bytes.AsSpan(16, 4), 16);
+        BitConverter.TryWriteBytes(bytes.AsSpan(20, 2), (ushort)1);
+        BitConverter.TryWriteBytes(bytes.AsSpan(22, 2), (ushort)2);
+        BitConverter.TryWriteBytes(bytes.AsSpan(24, 4), 44100);
+        BitConverter.TryWriteBytes(bytes.AsSpan(28, 4), 44100 * 4);
+        BitConverter.TryWriteBytes(bytes.AsSpan(32, 2), (ushort)4);
+        BitConverter.TryWriteBytes(bytes.AsSpan(34, 2), (ushort)16);
+        "data"u8.CopyTo(bytes.AsSpan(36, 4));
+        BitConverter.TryWriteBytes(bytes.AsSpan(40, 4), 16);
+        return bytes;
     }
 
     private static void Write(string root, string relative) =>

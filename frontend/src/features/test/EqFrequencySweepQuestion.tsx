@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { audioFailureMessage } from "../../audio/audioErrors";
-import { useDualTrackAb } from "../../audio/useDualTrackAb";
+import { useClientDspPlayer } from "../../audio/useClientDspPlayer";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
 import { useListenVolume } from "../../audio/useListenVolume";
 import { Button } from "../../components/Button";
@@ -49,8 +49,20 @@ export function EqFrequencySweepQuestion({
   };
   const toleranceOctaves = payload.toleranceOctaves ?? 0.5;
   const referencePadDb = payload.referencePadDb ?? -6.0;
+  const targetDsp = (question.clientDsp ?? {}) as {
+    direction?: string;
+    frequencyHz?: number;
+    gainDb?: number;
+    q?: number;
+  };
+  const signedTargetGainDb =
+    targetDsp.direction === "cut"
+      ? -Math.abs(targetDsp.gainDb ?? 6)
+      : Math.abs(targetDsp.gainDb ?? 6);
+  const targetFreqHz = targetDsp.frequencyHz ?? 1000;
+  const targetQ = targetDsp.q ?? 1.4;
 
-  const dual = useDualTrackAb();
+  const player = useClientDspPlayer();
   const [selectedNorm, setSelectedNorm] = useState(0.5);
   const [hoverNorm, setHoverNorm] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -83,8 +95,15 @@ export function EqFrequencySweepQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    void dual
-      .load(question.audio.url, question.dryAudio?.url)
+    player.setEffect({
+      kind: "eq",
+      frequencyHz: targetFreqHz,
+      gainDb: signedTargetGainDb,
+      q: targetQ,
+      referencePadDb
+    });
+    void player
+      .load(question.audio.url)
       .then(() => {
         if (!cancelled) {
           setAudioReady(true);
@@ -98,28 +117,34 @@ export function EqFrequencySweepQuestion({
     return () => {
       cancelled = true;
     };
-  }, [dual, question.audio.url, question.dryAudio?.url]);
+  }, [player, question.questionIndex, question.audio.url, targetFreqHz, signedTargetGainDb, targetQ, referencePadDb]);
 
   function toggleDry(next: boolean) {
     setHearDry(next);
-    dual.setHearDry(next);
+    player.setHearDry(next);
   }
 
   function play() {
     if (!audioReady) {
       return;
     }
-    dual.setDryTrimDb(referencePadDb);
-    dual.setVolume(volume);
-    dual.setHearDry(hearDry);
-    void dual
+    player.setEffect({
+      kind: "eq",
+      frequencyHz: targetFreqHz,
+      gainDb: signedTargetGainDb,
+      q: targetQ,
+      referencePadDb
+    });
+    player.setVolume(volume);
+    player.setHearDry(hearDry);
+    void player
       .play()
       .then(() => setPlaying(true))
       .catch((cause) => setAudioError(audioFailureMessage(cause)));
   }
 
   function stop() {
-    dual.stop();
+    player.stop();
     setPlaying(false);
   }
 
@@ -154,7 +179,7 @@ export function EqFrequencySweepQuestion({
           onStop={stop}
           onVolumeChange={(next) => {
             setVolume(next);
-            dual.setVolume(next);
+            player.setVolume(next);
           }}
         />
         <SignalCompare source={hearDry} disabled={!audioReady} onSelect={toggleDry} />

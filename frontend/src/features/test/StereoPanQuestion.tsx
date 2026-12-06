@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { audioFailureMessage } from "../../audio/audioErrors";
-import { useClipPlayer } from "../../audio/useClipPlayer";
+import { useClientDspPlayer } from "../../audio/useClientDspPlayer";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
 import { useListenVolume } from "../../audio/useListenVolume";
 import { Button } from "../../components/Button";
@@ -27,8 +27,9 @@ export function StereoPanQuestion({
 }: QuestionRendererProps) {
   const payload = (question.promptPayload ?? {}) as { tolerancePan?: number };
   const tolerancePan = payload.tolerancePan ?? 15;
+  const targetPan = ((question.clientDsp ?? {}) as { pan?: number }).pan ?? 0;
 
-  const clip = useClipPlayer();
+  const player = useClientDspPlayer();
   const [pan, setPan] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
@@ -52,7 +53,8 @@ export function StereoPanQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    void clip
+    player.setEffect({ kind: "pan", pan: targetPan });
+    void player
       .load(question.audio.url)
       .then(() => {
         if (!cancelled) {
@@ -67,21 +69,23 @@ export function StereoPanQuestion({
     return () => {
       cancelled = true;
     };
-  }, [clip, question.audio.url]);
+  }, [player, question.questionIndex, question.audio.url, targetPan]);
 
   function play() {
     if (!audioReady) {
       return;
     }
-    clip.setVolume(volume);
-    void clip
+    player.setEffect({ kind: "pan", pan: targetPan });
+    player.setHearDry(false);
+    player.setVolume(volume);
+    void player
       .play()
       .then(() => setPlaying(true))
       .catch((cause) => setAudioError(audioFailureMessage(cause)));
   }
 
   function stop() {
-    clip.stop();
+    player.stop();
     setPlaying(false);
   }
 
@@ -106,7 +110,7 @@ export function StereoPanQuestion({
           onStop={stop}
           onVolumeChange={(next) => {
             setVolume(next);
-            clip.setVolume(next);
+            player.setVolume(next);
           }}
         />
         <p className="text-center text-sm text-muted">{strings.listenShortcutsClip}</p>

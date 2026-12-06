@@ -4,7 +4,6 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.TestSessions;
 
 namespace CriticalListeningLab.Tests.Questions;
@@ -164,24 +163,6 @@ public sealed class ExpandedPhaseD_Tests
         }
     }
 
-    [Fact]
-    public void GainDifference_dsp_with_reference_pad_does_not_clip_at_plus_12_db()
-    {
-        var left = new float[512];
-        var right = new float[512];
-        for (var i = 0; i < left.Length; i++)
-        {
-            left[i] = MathF.Sin(2f * MathF.PI * 440f * i / 48_000f) * 0.99f;
-            right[i] = left[i];
-        }
-
-        var source = new StereoPcmBuffer(left, right, 48_000);
-        var rendered = DspProcessors.ApplyGainDifference(source, +12.0, DspProcessors.GainDifferenceReferencePadDb);
-
-        var peak = Math.Max(rendered.Left.Max(MathF.Abs), rendered.Right.Max(MathF.Abs));
-        peak.ShouldBeLessThanOrEqualTo(1.0f);
-    }
-
     [Theory]
     [InlineData(6.0, 4.0, 2.0, true)]
     [InlineData(6.0, 8.0, 2.0, true)]
@@ -240,21 +221,5 @@ public sealed class ExpandedPhaseD_Tests
             var sep = Math.Abs(target.TargetDelayMs - target.DistractorDelayMs);
             sep.ShouldBeInRange(40, 120);
         }
-    }
-
-    [Fact]
-    public void DelayTime_dsp_places_echo_at_expected_sample_offset()
-    {
-        const int sr = 48_000;
-        var left = new float[sr];
-        var right = new float[sr];
-        left[0] = 1.0f;
-        right[0] = 1.0f;
-
-        var delayed = DspProcessors.ApplyDelay(new StereoPcmBuffer(left, right, sr), delayMs: 100, feedback: 0.0, wetMix: 0.5, lowPassHz: null);
-        // 100 ms at 48 kHz = 4800 samples
-        delayed.Left[0].ShouldBeInRange(0.49f, 0.51f);
-        delayed.Left[4800].ShouldBeInRange(0.49f, 0.51f);
-        delayed.Left[2400].ShouldBe(0.0f, 1e-5f);
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { audioFailureMessage } from "../../audio/audioErrors";
-import { useDualTrackAb } from "../../audio/useDualTrackAb";
+import { useClientDspPlayer } from "../../audio/useClientDspPlayer";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
 import { useListenVolume } from "../../audio/useListenVolume";
 import { Button } from "../../components/Button";
@@ -33,8 +33,9 @@ export function GainDifferenceQuestion({
   };
   const toleranceDb = payload.toleranceDb ?? 2.0;
   const referencePadDb = payload.referencePadDb ?? -12.0;
+  const targetGainDb = ((question.clientDsp ?? {}) as { gainDb?: number }).gainDb ?? 0;
 
-  const dual = useDualTrackAb();
+  const player = useClientDspPlayer();
   const [gainDb, setGainDb] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hearDry, setHearDry] = useState(false);
@@ -60,8 +61,9 @@ export function GainDifferenceQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    void dual
-      .load(question.audio.url, question.dryAudio?.url)
+    player.setEffect({ kind: "gain", gainDb: targetGainDb, referencePadDb });
+    void player
+      .load(question.audio.url)
       .then(() => {
         if (!cancelled) {
           setAudioReady(true);
@@ -75,28 +77,28 @@ export function GainDifferenceQuestion({
     return () => {
       cancelled = true;
     };
-  }, [dual, question.audio.url, question.dryAudio?.url]);
+  }, [player, question.questionIndex, question.audio.url, targetGainDb, referencePadDb]);
 
   function toggleDry(next: boolean) {
     setHearDry(next);
-    dual.setHearDry(next);
+    player.setHearDry(next);
   }
 
   function play() {
     if (!audioReady) {
       return;
     }
-    dual.setDryTrimDb(referencePadDb);
-    dual.setVolume(volume);
-    dual.setHearDry(hearDry);
-    void dual
+    player.setEffect({ kind: "gain", gainDb: targetGainDb, referencePadDb });
+    player.setVolume(volume);
+    player.setHearDry(hearDry);
+    void player
       .play()
       .then(() => setPlaying(true))
       .catch((cause) => setAudioError(audioFailureMessage(cause)));
   }
 
   function stop() {
-    dual.stop();
+    player.stop();
     setPlaying(false);
   }
 
@@ -122,7 +124,7 @@ export function GainDifferenceQuestion({
           onStop={stop}
           onVolumeChange={(next) => {
             setVolume(next);
-            dual.setVolume(next);
+            player.setVolume(next);
           }}
         />
         <SignalCompare source={hearDry} disabled={!audioReady} onSelect={toggleDry} />

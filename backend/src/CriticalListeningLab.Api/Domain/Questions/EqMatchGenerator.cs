@@ -35,7 +35,7 @@ public sealed class EqMatchGenerator : IQuestionGenerator
                 minQ = config.MinQ,
                 maxQ = config.MaxQ,
                 toleranceRmsDb = config.ToleranceRmsDb,
-                referencePadDb = Features.Audio.Dsp.DspProcessors.EqReferencePadDb,
+                referencePadDb = AudioHeadroom.EqReferencePadDb,
                 sourceCategory = asset.Category?.ToString()
             };
 

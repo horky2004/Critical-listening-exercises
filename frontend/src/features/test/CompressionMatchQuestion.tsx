@@ -45,6 +45,22 @@ export function CompressionMatchQuestion({
   const attackLocked = lockedSet.has("attack");
   const releaseLocked = lockedSet.has("release");
 
+  const targetDsp = (question.clientDsp ?? {}) as {
+    ratio?: number;
+    attackMs?: number;
+    releaseMs?: number;
+    thresholdDb?: number;
+    kneeDb?: number;
+  };
+  const targetCompParams = {
+    ratio: targetDsp.ratio ?? fixedRatio,
+    attackMs: targetDsp.attackMs ?? fixedAttackMs,
+    releaseMs: targetDsp.releaseMs ?? fixedReleaseMs,
+    thresholdDb: targetDsp.thresholdDb ?? fixedThresholdDb,
+    kneeDb: targetDsp.kneeDb ?? fixedKneeDb,
+    outputGainDb: 0
+  };
+
   const engine = useCompressorWorklet();
   const [ratio, setRatio] = useState(ratioLocked ? fixedRatio : allowedRatios[0]);
   const [attackMs, setAttackMs] = useState(attackLocked ? fixedAttackMs : allowedAttackMs[0]);
@@ -93,15 +109,12 @@ export function CompressionMatchQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    const dryUrl = question.dryAudio?.url;
-    if (!dryUrl) {
-      setAudioError("Nedostaje izvorni audio za usporedbu kompresije.");
-      return;
-    }
+    engine.setTargetParams(targetCompParams);
     void engine
-      .load(question.audio.url, dryUrl)
+      .load(question.audio.url)
       .then(() => {
         if (!cancelled) {
+          engine.setTargetParams(targetCompParams);
           setAudioReady(true);
         }
       })
@@ -113,7 +126,16 @@ export function CompressionMatchQuestion({
     return () => {
       cancelled = true;
     };
-  }, [engine, question.audio.url, question.dryAudio?.url]);
+  }, [
+    engine,
+    question.questionIndex,
+    question.audio.url,
+    targetCompParams.ratio,
+    targetCompParams.attackMs,
+    targetCompParams.releaseMs,
+    targetCompParams.thresholdDb,
+    targetCompParams.kneeDb
+  ]);
 
   function selectMode(next: CompMatchListenMode) {
     setMode(next);
@@ -124,6 +146,7 @@ export function CompressionMatchQuestion({
     if (!audioReady) {
       return;
     }
+    engine.setTargetParams(targetCompParams);
     engine.setParams({
       ratio,
       attackMs,

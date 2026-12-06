@@ -3,7 +3,6 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.TestSessions;
 
 namespace CriticalListeningLab.Tests.Questions;
@@ -131,17 +130,5 @@ public sealed class ExpandedPhaseG_Tests
         var incomplete = JsonDocument.Parse("""{"gainsDb":{"drums":0,"guitar":0,"bass":0}}""").RootElement;
         Should.Throw<BadRequestException>(() =>
             new RoughMixEvaluator().Evaluate(new AnswerEvaluationContext(level, question, null, incomplete)));
-    }
-
-    [Fact]
-    public void MixStems_applies_summing_headroom_and_per_stem_gain()
-    {
-        const int sr = 48_000;
-        var s1 = new StereoPcmBuffer(Enumerable.Repeat(0.25f, 128).ToArray(), Enumerable.Repeat(0.25f, 128).ToArray(), sr);
-        var s2 = new StereoPcmBuffer(Enumerable.Repeat(0.25f, 128).ToArray(), Enumerable.Repeat(0.25f, 128).ToArray(), sr);
-
-        var mixed = DspProcessors.MixStems([(s1, 0.0), (s2, 0.0)], summingHeadroomDb: -6.0);
-        // (0.25 + 0.25) * 10^(-6/20) ~= 0.5 * 0.501187 ~= 0.2506
-        mixed.Left[0].ShouldBeInRange(0.249f, 0.252f);
     }
 }

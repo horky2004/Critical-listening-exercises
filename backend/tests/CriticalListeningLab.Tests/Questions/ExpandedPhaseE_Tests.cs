@@ -3,7 +3,6 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.TestSessions;
 
 namespace CriticalListeningLab.Tests.Questions;

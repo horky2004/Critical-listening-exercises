@@ -73,6 +73,7 @@ export function EqMatchQuestion({
   const maxQ = payload.maxQ ?? 4.0;
   const toleranceRmsDb = payload.toleranceRmsDb ?? 1.5;
   const referencePadDb = payload.referencePadDb ?? -6.0;
+  const targetFilters = ((question.clientDsp ?? {}) as { filters?: EqFilterSpec[] }).filters ?? [];
 
   const engine = useMultiBandEq();
   const [filters, setFilters] = useState<EqFilterSpec[]>(() => [
@@ -110,15 +111,13 @@ export function EqMatchQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
-    const dryUrl = question.dryAudio?.url;
-    if (!dryUrl) {
-      setAudioError("Nedostaje izvorni audio za EQ usporedbu.");
-      return;
-    }
+    engine.setTargetFilters(targetFilters);
+    engine.setDryTrimDb(referencePadDb);
     void engine
-      .load(question.audio.url, dryUrl)
+      .load(question.audio.url)
       .then(() => {
         if (!cancelled) {
+          engine.setTargetFilters(targetFilters);
           engine.setFilters(filters);
           setAudioReady(true);
         }
@@ -131,7 +130,7 @@ export function EqMatchQuestion({
     return () => {
       cancelled = true;
     };
-  }, [engine, question.audio.url, question.dryAudio?.url]);
+  }, [engine, question.questionIndex, question.audio.url, referencePadDb]);
 
   function selectMode(next: EqMatchListenMode) {
     setMode(next);
@@ -143,6 +142,7 @@ export function EqMatchQuestion({
       return;
     }
     engine.setDryTrimDb(referencePadDb);
+    engine.setTargetFilters(targetFilters);
     engine.setFilters(filters);
     engine.setMode(mode);
     engine.setVolume(volume);

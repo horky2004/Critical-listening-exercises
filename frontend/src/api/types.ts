@@ -92,6 +92,7 @@ export type QuestionView = {
   stemAudios?: StemAudioView[] | null;
   referenceLocked?: boolean;
   promptPayload?: Record<string, unknown> | null;
+  clientDsp?: Record<string, unknown> | null;
 };
 
 export type SessionResultView = {

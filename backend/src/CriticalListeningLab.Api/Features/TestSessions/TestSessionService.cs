@@ -468,26 +468,35 @@ public class TestSessionService(
                 exerciseType);
         }
 
-        var targetAudio = new AudioView($"/api/audio/questions/{question.AudioToken}", true);
-        AudioView? dryAudio = prompt.HasDryAudio && question.AudioAssetId is not null
-            ? new AudioView($"/api/audio/assets/{question.AudioAssetId}", true)
-            : null;
         IReadOnlyList<StemAudioView>? stemAudios = prompt.Stems is { Count: > 0 }
             ? prompt.Stems.Select(s => new StemAudioView(s.Role, s.Label, $"/api/audio/assets/{s.AssetId}")).ToList()
             : null;
+
+        // Klijentski DSP: sva prosirena pitanja ucitavaju cacheirane izvorne assete (/api/audio/assets/{id})
+        // i dobivaju ciljne DSP parametre kroz ClientDsp kako bi prijelazi bili trenutni bez CPU opterecenja servera.
+        var audioUrl = question.AudioAssetId is not null
+            ? $"/api/audio/assets/{question.AudioAssetId}"
+            : stemAudios is { Count: > 0 }
+                ? stemAudios[0].Url
+                : $"/api/audio/questions/{question.AudioToken}";
+
+        var exposeClientDsp = exerciseType != ExerciseType.RoughMixMemory
+                              || question.ReferenceLockedAt is null
+                              || question.AnsweredAt is not null;
 
         return new QuestionView(
             question.QuestionIndex,
             session.QuestionCount,
             prompt.Prompt,
             prompt.AnswerOptions,
-            targetAudio,
+            new AudioView(audioUrl, true),
             Eq: null,
             ExerciseType: exerciseType,
-            DryAudio: dryAudio,
+            DryAudio: null,
             StemAudios: stemAudios,
             ReferenceLocked: question.ReferenceLockedAt is not null,
-            PromptPayload: prompt.Payload);
+            PromptPayload: prompt.Payload,
+            ClientDsp: exposeClientDsp ? ParseOptionalJson(question.TargetJson) : null);
     }
 
     private static Guid EqAssetId(TestSession session)

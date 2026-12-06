@@ -31,7 +31,7 @@ public abstract class EqFrequencySweepGeneratorBase(ExerciseType exerciseType, s
                 maxHz = 20000.0,
                 toleranceOctaves = config.ToleranceOctaves,
                 q = config.Q,
-                referencePadDb = Features.Audio.Dsp.DspProcessors.EqReferencePadDb,
+                referencePadDb = AudioHeadroom.EqReferencePadDb,
                 sourceCategory = asset.Category?.ToString()
             };
 

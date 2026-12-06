@@ -42,7 +42,7 @@ public sealed class GainDifferenceGenerator : IQuestionGenerator
                 minGainDb = -12.0,
                 maxGainDb = 12.0,
                 toleranceDb = config.ToleranceDb,
-                referencePadDb = Features.Audio.Dsp.DspProcessors.GainDifferenceReferencePadDb,
+                referencePadDb = AudioHeadroom.GainDifferenceReferencePadDb,
                 sourceCategory = asset.Category?.ToString()
             };
 

@@ -3,7 +3,6 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Domain.Evaluation;
 using CriticalListeningLab.Api.Domain.Questions;
-using CriticalListeningLab.Api.Features.Audio.Dsp;
 using CriticalListeningLab.Api.Features.TestSessions;
 
 namespace CriticalListeningLab.Tests.Questions;
@@ -118,34 +117,5 @@ public sealed class ExpandedPhaseF_Tests
             """{"ratio": 5, "attackMs": 0, "releaseMs": 150}""").RootElement;
         Should.Throw<BadRequestException>(() =>
             evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, badPayload)));
-    }
-
-    [Fact]
-    public void Compressor_dsp_deterministic_vector_matches_worklet_math()
-    {
-        // Deterministic impulse-like step at 48 kHz for cross-checking with frontend compressorMath.test.ts
-        const int sr = 48_000;
-        var left = new float[256];
-        var right = new float[256];
-        for (var i = 0; i < 256; i++)
-        {
-            left[i] = i < 128 ? 0.5f : 0.05f;
-            right[i] = left[i];
-        }
-
-        var output = DspProcessors.ApplyCompressor(
-            new StereoPcmBuffer(left, right, sr),
-            ratio: 4.0,
-            attackMs: 0,
-            releaseMs: 50,
-            thresholdDb: -18.0,
-            kneeDb: 3.0,
-            outputGainDb: 0.0);
-
-        // At 0.5 peak (-6.02 dBFS), threshold -18 dB -> 11.98 dB over threshold -> ~-8.98 dB steady-state GR
-        // After 128 samples (~2.67 ms > 5x 0.5 ms attack time constant), output should be heavily reduced (~0.18)
-        output.Left[127].ShouldBeInRange(0.17f, 0.19f);
-        // After release starts at i=128 (0.05 = -26 dBFS < -18 dB), gain recovers smoothly
-        (output.Left[255] / 0.05f).ShouldBeGreaterThan(output.Left[128] / 0.05f);
     }
 }

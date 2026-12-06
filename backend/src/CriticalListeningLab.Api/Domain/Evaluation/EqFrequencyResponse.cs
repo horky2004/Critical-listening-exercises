@@ -1,10 +1,10 @@
 using CriticalListeningLab.Api.Domain.Questions;
 
-namespace CriticalListeningLab.Api.Features.Audio.Dsp;
+namespace CriticalListeningLab.Api.Domain.Evaluation;
 
 /// <summary>
-/// RBJ Audio EQ Cookbook biquad filtar - identicne jednadzbe kao Web Audio BiquadFilterNode
-/// (peaking, highpass, lowpass, highshelf, lowshelf) za 1:1 paritet obrade i evaluacije.
+/// Analiticki RBJ Audio EQ Cookbook frekvencijski odziv za 1:1 paritet s Web Audio BiquadFilterNode
+/// (peaking, highpass, lowpass, highshelf, lowshelf) prilikom RMS evaluacije EX05 (EQ Match).
 /// </summary>
 public readonly struct BiquadCoefficients(double b0, double b1, double b2, double a1, double a2)
 {
@@ -39,10 +39,6 @@ public readonly struct BiquadCoefficients(double b0, double b1, double b2, doubl
                 break;
 
             case EqFilterTypes.HighPass:
-                // Web Audio API uses Q in dB for highpass/lowpass, where linear Q_lin = 10^(Q_db/20).
-                // For consistency between server DSP, evaluator, and client BiquadFilterNode, we use
-                // standard Butterworth/RBJ Q directly as linear Q and convert when setting Web Audio Q if needed.
-                // Using RBJ linear Q with Web Audio's formula: alpha = sin(w0) / (2 * Q).
                 b0 = (1.0 + cos0) / 2.0;
                 b1 = -(1.0 + cos0);
                 b2 = (1.0 + cos0) / 2.0;
@@ -62,8 +58,6 @@ public readonly struct BiquadCoefficients(double b0, double b1, double b2, doubl
 
             case EqFilterTypes.HighShelf:
             {
-                // Web Audio spec highshelf uses fixed S=1 -> alpha_s = sin(w0)/2 * sqrt(2) = sin(w0)/sqrt(2),
-                // matching Web Audio BiquadFilterNode exactly (where Q is ignored for shelf filters).
                 var twoSqrtAAlpha = 2.0 * Math.Sqrt(a) * (sin0 / Math.Sqrt(2.0));
                 b0 = a * ((a + 1.0) + (a - 1.0) * cos0 + twoSqrtAAlpha);
                 b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cos0);
@@ -109,25 +103,6 @@ public readonly struct BiquadCoefficients(double b0, double b1, double b2, doubl
         var denIm = -(A1 * sin1 + A2 * sin2);
         var mag2 = (numRe * numRe + numIm * numIm) / Math.Max(denRe * denRe + denIm * denIm, 1e-18);
         return 10.0 * Math.Log10(Math.Max(mag2, 1e-12));
-    }
-
-    public void ProcessInPlace(float[] samples)
-    {
-        double z1 = 0, z2 = 0;
-        var b0 = B0;
-        var b1 = B1;
-        var b2 = B2;
-        var a1 = A1;
-        var a2 = A2;
-
-        for (var i = 0; i < samples.Length; i++)
-        {
-            var x = (double)samples[i];
-            var y = b0 * x + z1;
-            z1 = b1 * x - a1 * y + z2;
-            z2 = b2 * x - a2 * y;
-            samples[i] = (float)y;
-        }
     }
 }
 

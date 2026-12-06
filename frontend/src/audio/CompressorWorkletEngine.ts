@@ -1,6 +1,4 @@
 import { getAudioBuffer } from "./AudioBufferCache";
-import { AudioLoadError } from "./audioErrors";
-import { fetchAudio } from "./fetchAudio";
 import { getAudioContextGeneration, MASTER_GAIN, resumeAudioContext } from "./audioContext";
 import type { CompressorParams } from "./compressorMath";
 
@@ -14,34 +12,43 @@ const loadedContexts = new WeakSet<AudioContext>();
 export type CompMatchListenMode = "target" | "student" | "dry";
 
 /**
- * Sinkronizirani 3-smjerni player za EX07 (Compression Match) koristeći deterministički
- * AudioWorkletProcessor ("cll-compressor") s 1:1 paritetom prema C# backend DSP-u.
+ * Klijentski 3-smjerni player za EX07 (Compression Match) nad jednim cacheiranim AudioBufferom:
+ * - "target": paralelni AudioWorkletNode ("cll-compressor") s ciljnim postavkama
+ * - "student": paralelni AudioWorkletNode ("cll-compressor") sa studentovim postavkama + GR meter
+ * - "dry": izvorni nekomprimirani signal
+ * Garantira 100% DSP paritet i trenutne prijelaze bez ikakvog serverskog renderiranja.
  */
 export class CompressorWorkletEngine {
   private ctx: AudioContext | null = null;
   private dryBuffer: AudioBuffer | null = null;
-  private targetBuffer: AudioBuffer | null = null;
-  private drySource: AudioBufferSourceNode | null = null;
-  private targetSource: AudioBufferSourceNode | null = null;
-  private worklet: AudioWorkletNode | null = null;
+  private source: AudioBufferSourceNode | null = null;
+  private targetWorklet: AudioWorkletNode | null = null;
+  private studentWorklet: AudioWorkletNode | null = null;
   private targetGain: GainNode | null = null;
   private studentGain: GainNode | null = null;
   private dryGain: GainNode | null = null;
   private master: GainNode | null = null;
   private listen: GainNode | null = null;
   private mode: CompMatchListenMode = "target";
-  private params: CompressorParams = {
+  private targetParams: CompressorParams = {
     ratio: 4,
     attackMs: 10,
-    releaseMs: 150,
+    releaseMs: 100,
+    thresholdDb: -18,
+    kneeDb: 3,
+    outputGainDb: 0
+  };
+  private studentParams: CompressorParams = {
+    ratio: 4,
+    attackMs: 10,
+    releaseMs: 100,
     thresholdDb: -18,
     kneeDb: 3,
     outputGainDb: 0
   };
   private volume = 0.8;
   private playing = false;
-  private lastTargetUrl: string | null = null;
-  private lastDryUrl: string | null = null;
+  private lastUrl: string | null = null;
   private contextGeneration = 0;
   private onGrDb: ((grDb: number) => void) | null = null;
 
@@ -49,10 +56,9 @@ export class CompressorWorkletEngine {
     this.onGrDb = cb;
   }
 
-  async load(targetUrl: string, dryUrl: string): Promise<void> {
+  async load(assetUrl: string): Promise<void> {
     this.stop(false);
-    this.lastTargetUrl = targetUrl;
-    this.lastDryUrl = dryUrl;
+    this.lastUrl = assetUrl;
 
     const ctx = await resumeAudioContext();
     this.ctx = ctx;
@@ -67,26 +73,23 @@ export class CompressorWorkletEngine {
       loadedContexts.add(ctx);
     }
 
-    const targetWork = (async () => {
-      const bytes = await fetchAudio(targetUrl);
-      try {
-        return await ctx.decodeAudioData(bytes.slice(0));
-      } catch {
-        throw new AudioLoadError("decode");
-      }
-    })();
+    this.dryBuffer = await getAudioBuffer(assetUrl);
+  }
 
-    const [targetBuf, dryBuf] = await Promise.all([targetWork, getAudioBuffer(dryUrl)]);
-    this.targetBuffer = targetBuf;
-    this.dryBuffer = dryBuf;
+  setTargetParams(params: CompressorParams): void {
+    this.targetParams = { ...params, outputGainDb: 0 };
+    if (!this.ctx || !this.targetWorklet) {
+      return;
+    }
+    this.applyParams(this.targetWorklet, this.targetParams, this.ctx.currentTime);
   }
 
   setParams(params: CompressorParams): void {
-    this.params = { ...params };
-    if (!this.ctx || !this.worklet) {
+    this.studentParams = { ...params };
+    if (!this.ctx || !this.studentWorklet) {
       return;
     }
-    this.applyParams(this.ctx.currentTime);
+    this.applyParams(this.studentWorklet, this.studentParams, this.ctx.currentTime);
   }
 
   setMode(mode: CompMatchListenMode): void {
@@ -109,11 +112,11 @@ export class CompressorWorkletEngine {
   }
 
   async play(): Promise<void> {
-    if (this.lastTargetUrl && this.lastDryUrl && this.contextGeneration !== getAudioContextGeneration()) {
-      await this.load(this.lastTargetUrl, this.lastDryUrl);
+    if (this.lastUrl && this.contextGeneration !== getAudioContextGeneration()) {
+      await this.load(this.lastUrl);
     }
-    if (!this.targetBuffer || !this.dryBuffer) {
-      throw new Error("Audio nije ucitan.");
+    if (!this.dryBuffer) {
+      throw new Error("Audio nije učitan.");
     }
 
     const ctx = await resumeAudioContext();
@@ -144,35 +147,39 @@ export class CompressorWorkletEngine {
     master.connect(listen);
     listen.connect(ctx.destination);
 
-    const worklet = new AudioWorkletNode(ctx, "cll-compressor", {
+    const targetWorklet = new AudioWorkletNode(ctx, "cll-compressor", {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [2]
     });
-    worklet.port.onmessage = (event: MessageEvent<{ grDb?: number }>) => {
+    targetWorklet.connect(targetGain);
+
+    const studentWorklet = new AudioWorkletNode(ctx, "cll-compressor", {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2]
+    });
+    studentWorklet.port.onmessage = (event: MessageEvent<{ grDb?: number }>) => {
       if (typeof event.data?.grDb === "number") {
         this.onGrDb?.(event.data.grDb);
       }
     };
-    worklet.connect(studentGain);
+    studentWorklet.connect(studentGain);
 
-    this.worklet = worklet;
+    this.targetWorklet = targetWorklet;
+    this.studentWorklet = studentWorklet;
+
     const now = ctx.currentTime;
-    this.applyParams(now);
+    this.applyParams(targetWorklet, this.targetParams, now);
+    this.applyParams(studentWorklet, this.studentParams, now);
 
-    const targetSource = ctx.createBufferSource();
-    targetSource.buffer = this.targetBuffer;
-    targetSource.loop = true;
-    targetSource.connect(targetGain);
-
-    const drySource = ctx.createBufferSource();
-    drySource.buffer = this.dryBuffer;
-    drySource.loop = true;
-    drySource.connect(worklet);
-    drySource.connect(dryGain);
-
-    targetSource.start(now);
-    drySource.start(now);
+    const source = ctx.createBufferSource();
+    source.buffer = this.dryBuffer;
+    source.loop = true;
+    source.connect(targetWorklet);
+    source.connect(studentWorklet);
+    source.connect(dryGain);
+    source.start(now);
 
     master.gain.setValueAtTime(0, now);
     master.gain.linearRampToValueAtTime(MASTER_GAIN, now + FADE_IN);
@@ -182,21 +189,20 @@ export class CompressorWorkletEngine {
     this.targetGain = targetGain;
     this.studentGain = studentGain;
     this.dryGain = dryGain;
-    this.targetSource = targetSource;
-    this.drySource = drySource;
+    this.source = source;
     this.playing = true;
   }
 
   stop(fade = true): void {
-    const sources = [this.targetSource, this.drySource].filter(
-      (s): s is AudioBufferSourceNode => s !== null
-    );
-    const worklet = this.worklet;
+    const source = this.source;
+    const targetWorklet = this.targetWorklet;
+    const studentWorklet = this.studentWorklet;
     const master = this.master;
     const ctx = this.ctx;
-    this.targetSource = null;
-    this.drySource = null;
-    this.worklet = null;
+
+    this.source = null;
+    this.targetWorklet = null;
+    this.studentWorklet = null;
     this.targetGain = null;
     this.studentGain = null;
     this.dryGain = null;
@@ -205,24 +211,27 @@ export class CompressorWorkletEngine {
     this.playing = false;
     this.onGrDb?.(0);
 
-    if (worklet) {
-      worklet.port.onmessage = null;
+    if (studentWorklet) {
+      studentWorklet.port.onmessage = null;
     }
 
-    if (sources.length === 0 || !ctx) {
+    if (!source || !ctx) {
       return;
     }
 
     const disconnect = () => {
-      for (const s of sources) {
-        try {
-          s.disconnect();
-        } catch {
-          /* already disconnected */
-        }
+      try {
+        source.disconnect();
+      } catch {
+        /* already disconnected */
       }
       try {
-        worklet?.disconnect();
+        targetWorklet?.disconnect();
+      } catch {
+        /* already disconnected */
+      }
+      try {
+        studentWorklet?.disconnect();
       } catch {
         /* already disconnected */
       }
@@ -231,19 +240,15 @@ export class CompressorWorkletEngine {
     if (fade && master) {
       const now = ctx.currentTime;
       this.ramp(master, 0, now, FADE_OUT);
-      for (const s of sources) {
-        s.onended = disconnect;
-        s.stop(now + FADE_OUT);
-      }
+      source.onended = disconnect;
+      source.stop(now + FADE_OUT);
       return;
     }
 
-    for (const s of sources) {
-      try {
-        s.stop();
-      } catch {
-        /* already stopped */
-      }
+    try {
+      source.stop();
+    } catch {
+      /* already stopped */
     }
     disconnect();
   }
@@ -251,28 +256,24 @@ export class CompressorWorkletEngine {
   dispose(): void {
     this.stop(false);
     this.dryBuffer = null;
-    this.targetBuffer = null;
     this.ctx = null;
     this.onGrDb = null;
   }
 
-  private applyParams(now: number): void {
-    if (!this.worklet) {
-      return;
-    }
-    const map = this.worklet.parameters;
+  private applyParams(worklet: AudioWorkletNode, params: CompressorParams, now: number): void {
+    const map = worklet.parameters;
     const setParam = (name: string, value: number) => {
       const p = map.get(name);
       if (!p) return;
       p.cancelScheduledValues(now);
       p.setValueAtTime(value, now);
     };
-    setParam("ratio", this.params.ratio);
-    setParam("attackMs", this.params.attackMs);
-    setParam("releaseMs", this.params.releaseMs);
-    setParam("thresholdDb", this.params.thresholdDb);
-    setParam("kneeDb", this.params.kneeDb);
-    setParam("outputGainDb", this.params.outputGainDb);
+    setParam("ratio", params.ratio);
+    setParam("attackMs", params.attackMs);
+    setParam("releaseMs", params.releaseMs);
+    setParam("thresholdDb", params.thresholdDb);
+    setParam("kneeDb", params.kneeDb);
+    setParam("outputGainDb", params.outputGainDb);
   }
 
   private ramp(node: GainNode, target: number, now: number, duration: number): void {

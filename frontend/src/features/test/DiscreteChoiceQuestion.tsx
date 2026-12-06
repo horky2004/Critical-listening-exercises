@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { audioFailureMessage } from "../../audio/audioErrors";
+import { useClientDspPlayer } from "../../audio/useClientDspPlayer";
 import { useClipPlayer } from "../../audio/useClipPlayer";
-import { useDualTrackAb } from "../../audio/useDualTrackAb";
 import { useEqEngine } from "../../audio/useEqEngine";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
 import { useListenVolume } from "../../audio/useListenVolume";
@@ -25,7 +25,7 @@ export function DiscreteChoiceQuestion({
   const [picked, setPicked] = useState<string | null>(null);
   const engine = useEqEngine();
   const clip = useClipPlayer();
-  const dual = useDualTrackAb();
+  const dsp = useClientDspPlayer();
   const [playing, setPlaying] = useState(false);
   const [source, setSource] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
@@ -34,8 +34,14 @@ export function DiscreteChoiceQuestion({
 
   const locked = Boolean(feedback);
   const isEq = Boolean(question.eq);
-  const isDualAb = !isEq && Boolean(question.dryAudio);
-  const hasCompare = isEq || isDualAb;
+  const isDelay = !isEq && question.exerciseType === "DelayTimeChoice" && Boolean(question.clientDsp);
+  const hasCompare = isEq || isDelay;
+  const delayDsp = (question.clientDsp ?? {}) as {
+    targetDelayMs?: number;
+    feedback?: number;
+    wetMix?: number;
+    lowPassHz?: number | null;
+  };
 
   useEffect(() => {
     setPicked(null);
@@ -47,14 +53,23 @@ export function DiscreteChoiceQuestion({
     setAudioReady(false);
     setAudioError(null);
     setPlaying(false);
+    if (isDelay) {
+      dsp.setEffect({
+        kind: "delay",
+        delayMs: delayDsp.targetDelayMs ?? 150,
+        feedback: delayDsp.feedback ?? 0,
+        wetMix: delayDsp.wetMix ?? 0.4,
+        lowPassHz: delayDsp.lowPassHz ?? null
+      });
+    }
     const load = isEq
       ? engine.load(question.audio.url).then(() => {
           if (!cancelled && question.eq) {
             engine.setBand(question.eq);
           }
         })
-      : isDualAb
-        ? dual.load(question.audio.url, question.dryAudio?.url)
+      : isDelay
+        ? dsp.load(question.audio.url)
         : clip.load(question.audio.url);
     void load
       .then(() => {
@@ -70,7 +85,19 @@ export function DiscreteChoiceQuestion({
     return () => {
       cancelled = true;
     };
-  }, [clip, dual, engine, isDualAb, isEq, question.audio.url, question.dryAudio?.url]);
+  }, [
+    clip,
+    dsp,
+    engine,
+    isDelay,
+    isEq,
+    question.questionIndex,
+    question.audio.url,
+    delayDsp.targetDelayMs,
+    delayDsp.feedback,
+    delayDsp.wetMix,
+    delayDsp.lowPassHz
+  ]);
 
   useEffect(() => {
     if (question.eq) {
@@ -82,8 +109,8 @@ export function DiscreteChoiceQuestion({
     setSource(next);
     if (isEq) {
       engine.setBypass(next);
-    } else if (isDualAb) {
-      dual.setHearDry(next);
+    } else if (isDelay) {
+      dsp.setHearDry(next);
     }
   }
 
@@ -101,10 +128,17 @@ export function DiscreteChoiceQuestion({
         .catch((cause) => setAudioError(audioFailureMessage(cause)));
       return;
     }
-    if (isDualAb) {
-      dual.setVolume(volume);
-      dual.setHearDry(source);
-      void dual
+    if (isDelay) {
+      dsp.setEffect({
+        kind: "delay",
+        delayMs: delayDsp.targetDelayMs ?? 150,
+        feedback: delayDsp.feedback ?? 0,
+        wetMix: delayDsp.wetMix ?? 0.4,
+        lowPassHz: delayDsp.lowPassHz ?? null
+      });
+      dsp.setVolume(volume);
+      dsp.setHearDry(source);
+      void dsp
         .play()
         .then(() => setPlaying(true))
         .catch((cause) => setAudioError(audioFailureMessage(cause)));
@@ -120,7 +154,7 @@ export function DiscreteChoiceQuestion({
   function stop() {
     engine.stop();
     clip.stop();
-    dual.stop();
+    dsp.stop();
     setPlaying(false);
   }
 
@@ -153,7 +187,7 @@ export function DiscreteChoiceQuestion({
             setVolume(next);
             engine.setVolume(next);
             clip.setVolume(next);
-            dual.setVolume(next);
+            dsp.setVolume(next);
           }}
         />
         {hasCompare ? (

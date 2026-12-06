@@ -13,8 +13,8 @@ export type StemInput = {
 
 /**
  * Vremenski sinkronizirani 4-kanalni stem mikser za EX08 (Rough Mix Memory).
- * Svi stemovi startaju na istom ctx.currentTime i sumiraju se kroz -6 dB headroom sabirnicu
- * identično serverskom DspProcessors.MixStems.
+ * Svi stemovi ucitavaju se iz AudioBufferCache, startaju na istom ctx.currentTime
+ * i sumiraju se kroz -12 dB headroom sabirnicu (-20*log10(4)) bez klipinga.
  */
 export class StemMixerEngine {
   private ctx: AudioContext | null = null;

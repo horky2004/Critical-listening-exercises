@@ -1,6 +1,4 @@
 import { getAudioBuffer } from "./AudioBufferCache";
-import { AudioLoadError } from "./audioErrors";
-import { fetchAudio } from "./fetchAudio";
 import { getAudioContextGeneration, MASTER_GAIN, resumeAudioContext } from "./audioContext";
 import type { EqFilterSpec } from "./peakingResponse";
 
@@ -12,69 +10,65 @@ const MAX_SLOTS = 6;
 export type EqMatchListenMode = "target" | "student" | "dry";
 
 /**
- * Sinkronizirani 3-smjerni player za EX05 (EQ Match):
- * - "target": serverski renderirani ciljni AudioToken WAV
- * - "student": izvorni (dry) buffer kroz N serijskih Web Audio BiquadFilterNode-ova
+ * Klijentski 3-smjerni player za EX05 (EQ Match) nad jednim cacheiranim AudioBufferom:
+ * - "target": izvorni (dry) buffer kroz ciljni lanac Web Audio BiquadFilterNode-ova
+ * - "student": izvorni (dry) buffer kroz studentov lanac Web Audio BiquadFilterNode-ova
  * - "dry": izvorni (dry) buffer bez EQ obrade
+ * Sva tri puta dijele istu referentnu glasnocu (dryTrimLinear) za 1:1 paritet bez klipinga.
  */
 export class MultiBandEqEngine {
   private ctx: AudioContext | null = null;
   private dryBuffer: AudioBuffer | null = null;
-  private targetBuffer: AudioBuffer | null = null;
-  private drySource: AudioBufferSourceNode | null = null;
-  private targetSource: AudioBufferSourceNode | null = null;
-  private filters: BiquadFilterNode[] = [];
+  private source: AudioBufferSourceNode | null = null;
+  private targetFilters: BiquadFilterNode[] = [];
+  private studentFilters: BiquadFilterNode[] = [];
   private targetGain: GainNode | null = null;
   private studentGain: GainNode | null = null;
   private dryGain: GainNode | null = null;
   private master: GainNode | null = null;
   private listen: GainNode | null = null;
   private mode: EqMatchListenMode = "target";
-  private specs: EqFilterSpec[] = [];
-  private dryTrimLinear = 1;
+  private targetSpecs: EqFilterSpec[] = [];
+  private studentSpecs: EqFilterSpec[] = [];
+  private dryTrimLinear = 10 ** (-6 / 20);
   private volume = 0.8;
   private playing = false;
-  private lastTargetUrl: string | null = null;
-  private lastDryUrl: string | null = null;
+  private lastUrl: string | null = null;
   private contextGeneration = 0;
 
-  async load(targetUrl: string, dryUrl: string): Promise<void> {
+  async load(assetUrl: string): Promise<void> {
     this.stop(false);
-    this.lastTargetUrl = targetUrl;
-    this.lastDryUrl = dryUrl;
+    this.lastUrl = assetUrl;
 
     const ctx = await resumeAudioContext();
     this.ctx = ctx;
     this.contextGeneration = getAudioContextGeneration();
+    this.dryBuffer = await getAudioBuffer(assetUrl);
+  }
 
-    const targetWork = (async () => {
-      const bytes = await fetchAudio(targetUrl);
-      try {
-        return await ctx.decodeAudioData(bytes.slice(0));
-      } catch {
-        throw new AudioLoadError("decode");
-      }
-    })();
-
-    const [targetBuf, dryBuf] = await Promise.all([targetWork, getAudioBuffer(dryUrl)]);
-    this.targetBuffer = targetBuf;
-    this.dryBuffer = dryBuf;
+  setTargetFilters(specs: readonly EqFilterSpec[]): void {
+    this.targetSpecs = specs.slice(0, MAX_SLOTS).map((s) => ({ ...s }));
+    if (!this.ctx || this.targetFilters.length === 0) {
+      return;
+    }
+    this.applySpecs(this.targetFilters, this.targetSpecs, this.ctx.currentTime, true);
   }
 
   setFilters(specs: readonly EqFilterSpec[]): void {
-    this.specs = specs.slice(0, MAX_SLOTS).map((s) => ({ ...s }));
-    if (!this.ctx || this.filters.length === 0) {
+    this.studentSpecs = specs.slice(0, MAX_SLOTS).map((s) => ({ ...s }));
+    if (!this.ctx || this.studentFilters.length === 0) {
       return;
     }
-    this.applySpecs(this.ctx.currentTime);
+    this.applySpecs(this.studentFilters, this.studentSpecs, this.ctx.currentTime, false);
   }
 
   setDryTrimDb(db: number): void {
     this.dryTrimLinear = 10 ** (db / 20);
-    if (!this.ctx || !this.playing || !this.studentGain || !this.dryGain) {
+    if (!this.ctx || !this.playing || !this.targetGain || !this.studentGain || !this.dryGain) {
       return;
     }
     const now = this.ctx.currentTime;
+    this.ramp(this.targetGain, this.mode === "target" ? this.dryTrimLinear : 0, now, 0.01);
     this.ramp(this.studentGain, this.mode === "student" ? this.dryTrimLinear : 0, now, 0.01);
     this.ramp(this.dryGain, this.mode === "dry" ? this.dryTrimLinear : 0, now, 0.01);
   }
@@ -85,7 +79,7 @@ export class MultiBandEqEngine {
       return;
     }
     const now = this.ctx.currentTime;
-    this.ramp(this.targetGain, mode === "target" ? 1 : 0, now, CROSSFADE);
+    this.ramp(this.targetGain, mode === "target" ? this.dryTrimLinear : 0, now, CROSSFADE);
     this.ramp(this.studentGain, mode === "student" ? this.dryTrimLinear : 0, now, CROSSFADE);
     this.ramp(this.dryGain, mode === "dry" ? this.dryTrimLinear : 0, now, CROSSFADE);
   }
@@ -99,11 +93,11 @@ export class MultiBandEqEngine {
   }
 
   async play(): Promise<void> {
-    if (this.lastTargetUrl && this.lastDryUrl && this.contextGeneration !== getAudioContextGeneration()) {
-      await this.load(this.lastTargetUrl, this.lastDryUrl);
+    if (this.lastUrl && this.contextGeneration !== getAudioContextGeneration()) {
+      await this.load(this.lastUrl);
     }
-    if (!this.targetBuffer || !this.dryBuffer) {
-      throw new Error("Audio nije ucitan.");
+    if (!this.dryBuffer) {
+      throw new Error("Audio nije učitan.");
     }
 
     const ctx = await resumeAudioContext();
@@ -116,7 +110,7 @@ export class MultiBandEqEngine {
     const studentGain = ctx.createGain();
     const dryGain = ctx.createGain();
 
-    targetGain.gain.value = this.mode === "target" ? 1 : 0;
+    targetGain.gain.value = this.mode === "target" ? this.dryTrimLinear : 0;
     studentGain.gain.value = this.mode === "student" ? this.dryTrimLinear : 0;
     dryGain.gain.value = this.mode === "dry" ? this.dryTrimLinear : 0;
 
@@ -129,37 +123,23 @@ export class MultiBandEqEngine {
     master.connect(listen);
     listen.connect(ctx.destination);
 
-    const filters: BiquadFilterNode[] = [];
-    for (let i = 0; i < MAX_SLOTS; i++) {
-      const node = ctx.createBiquadFilter();
-      node.type = "peaking";
-      node.frequency.value = 1000;
-      node.gain.value = 0;
-      node.Q.value = 1;
-      if (i > 0) {
-        filters[i - 1].connect(node);
-      }
-      filters.push(node);
-    }
-    filters[filters.length - 1].connect(studentGain);
+    const targetFilters = this.createFilterChain(ctx, targetGain);
+    const studentFilters = this.createFilterChain(ctx, studentGain);
 
-    this.filters = filters;
+    this.targetFilters = targetFilters;
+    this.studentFilters = studentFilters;
+
     const now = ctx.currentTime;
-    this.applySpecs(now, true);
+    this.applySpecs(targetFilters, this.targetSpecs, now, true);
+    this.applySpecs(studentFilters, this.studentSpecs, now, true);
 
-    const targetSource = ctx.createBufferSource();
-    targetSource.buffer = this.targetBuffer;
-    targetSource.loop = true;
-    targetSource.connect(targetGain);
-
-    const drySource = ctx.createBufferSource();
-    drySource.buffer = this.dryBuffer;
-    drySource.loop = true;
-    drySource.connect(filters[0]);
-    drySource.connect(dryGain);
-
-    targetSource.start(now);
-    drySource.start(now);
+    const source = ctx.createBufferSource();
+    source.buffer = this.dryBuffer;
+    source.loop = true;
+    source.connect(targetFilters[0]);
+    source.connect(studentFilters[0]);
+    source.connect(dryGain);
+    source.start(now);
 
     master.gain.setValueAtTime(0, now);
     master.gain.linearRampToValueAtTime(MASTER_GAIN, now + FADE_IN);
@@ -169,57 +149,48 @@ export class MultiBandEqEngine {
     this.targetGain = targetGain;
     this.studentGain = studentGain;
     this.dryGain = dryGain;
-    this.targetSource = targetSource;
-    this.drySource = drySource;
+    this.source = source;
     this.playing = true;
   }
 
   stop(fade = true): void {
-    const sources = [this.targetSource, this.drySource].filter(
-      (s): s is AudioBufferSourceNode => s !== null
-    );
+    const source = this.source;
     const master = this.master;
     const ctx = this.ctx;
-    this.targetSource = null;
-    this.drySource = null;
+    this.source = null;
     this.targetGain = null;
     this.studentGain = null;
     this.dryGain = null;
-    this.filters = [];
+    this.targetFilters = [];
+    this.studentFilters = [];
     this.master = null;
     this.listen = null;
     this.playing = false;
 
-    if (sources.length === 0 || !ctx) {
+    if (!source || !ctx) {
       return;
     }
 
     const disconnect = () => {
-      for (const s of sources) {
-        try {
-          s.disconnect();
-        } catch {
-          /* already disconnected */
-        }
+      try {
+        source.disconnect();
+      } catch {
+        /* already disconnected */
       }
     };
 
     if (fade && master) {
       const now = ctx.currentTime;
       this.ramp(master, 0, now, FADE_OUT);
-      for (const s of sources) {
-        s.onended = disconnect;
-        s.stop(now + FADE_OUT);
-      }
+      source.onended = disconnect;
+      source.stop(now + FADE_OUT);
       return;
     }
 
-    for (const s of sources) {
-      try {
-        s.stop();
-      } catch {
-        /* already stopped */
-      }
+    try {
+      source.stop();
+    } catch {
+      /* already stopped */
     }
     disconnect();
   }
@@ -227,15 +198,36 @@ export class MultiBandEqEngine {
   dispose(): void {
     this.stop(false);
     this.dryBuffer = null;
-    this.targetBuffer = null;
     this.ctx = null;
   }
 
-  private applySpecs(now: number, immediate = false): void {
+  private createFilterChain(ctx: AudioContext, destination: AudioNode): BiquadFilterNode[] {
+    const chain: BiquadFilterNode[] = [];
+    for (let i = 0; i < MAX_SLOTS; i++) {
+      const node = ctx.createBiquadFilter();
+      node.type = "peaking";
+      node.frequency.value = 1000;
+      node.gain.value = 0;
+      node.Q.value = 1;
+      if (i > 0) {
+        chain[i - 1].connect(node);
+      }
+      chain.push(node);
+    }
+    chain[chain.length - 1].connect(destination);
+    return chain;
+  }
+
+  private applySpecs(
+    chain: BiquadFilterNode[],
+    specs: readonly EqFilterSpec[],
+    now: number,
+    immediate: boolean
+  ): void {
     const tc = 0.015;
-    for (let i = 0; i < this.filters.length; i++) {
-      const node = this.filters[i];
-      const spec = this.specs[i];
+    for (let i = 0; i < chain.length; i++) {
+      const node = chain[i];
+      const spec = specs[i];
       if (!spec) {
         if (node.type !== "peaking") {
           node.type = "peaking";

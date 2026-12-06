@@ -23,7 +23,7 @@ public class ExpandedExercisesApiTests
     [InlineData("delay-time", "delay", 1)]
     [InlineData("compression-match", "comp-match", 1)]
     [InlineData("rough-mix", "mix", 1)]
-    public async Task Expanded_exercise_renders_valid_wav_and_hides_target_before_answer(
+    public async Task Expanded_exercise_serves_cached_dry_asset_and_client_dsp_params(
         string moduleSlug, string segmentKey, int levelNumber)
     {
         using var factory = new ApiFactory();
@@ -45,24 +45,21 @@ public class ExpandedExercisesApiTests
             new StartSessionRequest(moduleSlug, CatalogSeeder.MixedSourceSlug, levelId));
         createRes.StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        var rawJson = await createRes.Content.ReadAsStringAsync();
-        rawJson.ShouldNotContain("targetJson", Case.Insensitive);
-        rawJson.ShouldNotContain("targetDelayMs", Case.Insensitive);
-        rawJson.ShouldNotContain("targetPan", Case.Insensitive);
-
-        var session = JsonSerializer.Deserialize<SessionView>(rawJson, ApiJson.Options);
+        var session = await createRes.Content.ReadFromJsonAsync<SessionView>(ApiJson.Options);
         session.ShouldNotBeNull();
         session.CurrentQuestion.ShouldNotBeNull();
+        session.CurrentQuestion!.ClientDsp.ShouldNotBeNull();
+        session.CurrentQuestion.Audio.Url.ShouldStartWith("/api/audio/assets/");
 
-        // Target WAV audio is rendered on demand with no-store
-        var wavRes = await client.GetAsync(session.CurrentQuestion!.Audio.Url);
-        wavRes.StatusCode.ShouldBe(HttpStatusCode.OK);
-        wavRes.Content.Headers.ContentType!.MediaType.ShouldBe("audio/wav");
-        wavRes.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        // Dry asset is delivered with long-lived immutable caching (zero server DSP CPU)
+        var assetRes = await client.GetAsync(session.CurrentQuestion.Audio.Url);
+        assetRes.StatusCode.ShouldBe(HttpStatusCode.OK);
+        assetRes.Content.Headers.ContentType!.MediaType.ShouldBe("audio/wav");
+        assetRes.Headers.CacheControl!.Private.ShouldBeTrue();
+        assetRes.Headers.CacheControl.MaxAge.ShouldBe(TimeSpan.FromDays(7));
 
-        var wavBytes = await wavRes.Content.ReadAsByteArrayAsync();
+        var wavBytes = await assetRes.Content.ReadAsByteArrayAsync();
         wavBytes.Length.ShouldBeGreaterThan(44);
-        // RIFF....WAVE header
         wavBytes[0].ShouldBe((byte)'R');
         wavBytes[1].ShouldBe((byte)'I');
         wavBytes[2].ShouldBe((byte)'F');
@@ -72,19 +69,13 @@ public class ExpandedExercisesApiTests
         wavBytes[10].ShouldBe((byte)'V');
         wavBytes[11].ShouldBe((byte)'E');
 
-        // Dry audio (if present) is also fetchable
-        if (session.CurrentQuestion.DryAudio is not null)
-        {
-            var dryRes = await client.GetAsync(session.CurrentQuestion.DryAudio.Url);
-            dryRes.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }
-
-        // Stem audios (EX08) are all fetchable
+        // Stem audios (EX08) are all fetchable as cached immutable assets
         if (session.CurrentQuestion.StemAudios is { Count: > 0 })
         {
             session.CurrentQuestion.StemAudios.Count.ShouldBe(4);
             foreach (var stem in session.CurrentQuestion.StemAudios)
             {
+                stem.Url.ShouldStartWith("/api/audio/assets/");
                 var stemRes = await client.GetAsync(stem.Url);
                 stemRes.StatusCode.ShouldBe(HttpStatusCode.OK);
             }
@@ -92,7 +83,7 @@ public class ExpandedExercisesApiTests
     }
 
     [Fact]
-    public async Task RoughMix_lock_reference_enforces_403_until_answered_then_unlocks()
+    public async Task RoughMix_lock_reference_persists_and_omits_client_dsp_until_answered()
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
@@ -107,27 +98,21 @@ public class ExpandedExercisesApiTests
         session.ShouldNotBeNull();
         var q1 = session.CurrentQuestion!;
         q1.ReferenceLocked.ShouldBeFalse();
-
-        // Phase 1: Reference audio is available before locking
-        (await client.GetAsync(q1.Audio.Url)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        q1.ClientDsp.ShouldNotBeNull();
+        q1.StemAudios!.Count.ShouldBe(4);
 
         // Transition to Phase 2: lock reference on backend
         var lockRes = await client.PostAsync(
             $"/api/test-sessions/{session.SessionId}/questions/1/lock-reference", null);
         lockRes.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        // Reload session (simulates browser refresh) -> referenceLocked persists!
+        // Reload session (simulates browser refresh) -> referenceLocked persists and clientDsp is omitted!
         var reloaded = await (await client.GetAsync($"/api/test-sessions/{session.SessionId}")).Content
             .ReadFromJsonAsync<SessionView>(ApiJson.Options);
         reloaded!.CurrentQuestion!.ReferenceLocked.ShouldBeTrue();
+        reloaded.CurrentQuestion.ClientDsp.ShouldBeNull();
 
-        // Phase 2: Fetching target reference mix MUST be forbidden (403 reference-locked)
-        var lockedAudioRes = await client.GetAsync(q1.Audio.Url);
-        lockedAudioRes.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        var errorBody = await lockedAudioRes.Content.ReadAsStringAsync();
-        errorBody.ShouldContain("reference-locked");
-
-        // Submit answer for question 1
+        // Submit answer for question 1 -> evaluation returns target gains for Phase 3 A/B comparison
         var answerRes = await client.PostAsJsonAsync(
             $"/api/test-sessions/{session.SessionId}/questions/1/answer",
             new
@@ -142,10 +127,7 @@ public class ExpandedExercisesApiTests
         answerView.ShouldNotBeNull();
         answerView.Evaluation.ShouldNotBeNull();
         answerView.Evaluation!.Value.TryGetProperty("relativeRmsDb", out _).ShouldBeTrue();
-
-        // Phase 3: After answering, target reference mix is unlocked again for post-answer comparison!
-        var unlockedAudioRes = await client.GetAsync(q1.Audio.Url);
-        unlockedAudioRes.StatusCode.ShouldBe(HttpStatusCode.OK);
+        answerView.Evaluation.Value.TryGetProperty("stems", out _).ShouldBeTrue();
     }
 
     [Fact]
