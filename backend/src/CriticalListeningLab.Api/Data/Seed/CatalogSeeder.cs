@@ -262,38 +262,38 @@ public static class CatalogSeeder
         var eqBoostSeg = SeedSegment(db, "eq-frequency", "boost", "EQ Boost", 1);
         var eqCutSeg = SeedSegment(db, "eq-frequency", "cut", "EQ Cut", 2);
 
-        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 1, "Boost · ±0.50 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 1, "Boost · ±1.00 okt.",
             ExerciseType.EqBoostFrequency,
-            new EqFrequencySweepConfig("boost", 80, 12000, 9.0, 12.0, 1.4, 0.50, AllMainCategories),
+            new EqFrequencySweepConfig("boost", 80, 12000, 9.0, 12.0, 1.4, 1.00, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 2, "Boost · ±0.35 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 2, "Boost · ±0.70 okt.",
             ExerciseType.EqBoostFrequency,
-            new EqFrequencySweepConfig("boost", 60, 14000, 6.0, 9.0, 1.8, 0.35, AllMainCategories),
+            new EqFrequencySweepConfig("boost", 60, 14000, 6.0, 9.0, 1.8, 0.70, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 3, "Boost · ±0.25 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 3, "Boost · ±0.50 okt.",
             ExerciseType.EqBoostFrequency,
-            new EqFrequencySweepConfig("boost", 50, 15000, 4.0, 7.0, 2.2, 0.25, AllMainCategories),
+            new EqFrequencySweepConfig("boost", 50, 15000, 4.0, 7.0, 2.2, 0.50, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 4, "Boost · ±0.18 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqBoostSeg, 4, "Boost · ±0.36 okt.",
             ExerciseType.EqBoostFrequency,
-            new EqFrequencySweepConfig("boost", 40, 16000, 3.0, 5.0, 2.8, 0.18, AllMainCategories),
+            new EqFrequencySweepConfig("boost", 40, 16000, 3.0, 5.0, 2.8, 0.36, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
 
-        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 1, "Cut · ±0.50 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 1, "Cut · ±1.00 okt.",
             ExerciseType.EqCutFrequency,
-            new EqFrequencySweepConfig("cut", 80, 12000, 9.0, 12.0, 1.4, 0.50, AllMainCategories),
+            new EqFrequencySweepConfig("cut", 80, 12000, 9.0, 12.0, 1.4, 1.00, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 2, "Cut · ±0.35 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 2, "Cut · ±0.70 okt.",
             ExerciseType.EqCutFrequency,
-            new EqFrequencySweepConfig("cut", 60, 14000, 6.0, 9.0, 1.8, 0.35, AllMainCategories),
+            new EqFrequencySweepConfig("cut", 60, 14000, 6.0, 9.0, 1.8, 0.70, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 3, "Cut · ±0.25 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 3, "Cut · ±0.50 okt.",
             ExerciseType.EqCutFrequency,
-            new EqFrequencySweepConfig("cut", 50, 15000, 4.0, 7.0, 2.2, 0.25, AllMainCategories),
+            new EqFrequencySweepConfig("cut", 50, 15000, 4.0, 7.0, 2.2, 0.50, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
-        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 4, "Cut · ±0.18 okt.",
+        SeedExpandedLevel(db, "eq-frequency", eqCutSeg, 4, "Cut · ±0.36 okt.",
             ExerciseType.EqCutFrequency,
-            new EqFrequencySweepConfig("cut", 40, 16000, 3.0, 5.0, 2.8, 0.18, AllMainCategories),
+            new EqFrequencySweepConfig("cut", 40, 16000, 3.0, 5.0, 2.8, 0.36, AllMainCategories),
             EqSweepQuestionCount, EqSweepPassThreshold);
 
         Require(db, "eq-frequency", "boost", 2, "eq-frequency", "boost", 1);
@@ -359,7 +359,7 @@ public static class CatalogSeeder
 
         // EX05: EQ Match
         UpsertModule(db, "eq-match", "EQ Match",
-            "Rekonstrukcija ciljne EQ obrade pomoću parametarskih i polica filtara", 6);
+            "Rekonstrukcija ciljne EQ obrade pomoću parametarskih filtara", 6);
         SeedSource(db, "eq-match", MixedSourceSlug, "Nasumični izvori", 1);
         var eqMatchSeg = SeedSegment(db, "eq-match", "match", "Rekonstrukcija EQ krivulje", 1);
 
@@ -423,7 +423,7 @@ public static class CatalogSeeder
 
         // EX07: Compression Match
         UpsertModule(db, "compression-match", "Compression Match",
-            "Rekonstrukcija parametara kompresora (Ratio, Attack, Release) uz A/B usporedbu", 8);
+            "Rekonstrukcija parametara kompresora (ratio, attack, release) uz A/B usporedbu", 8);
         SeedSource(db, "compression-match", MixedSourceSlug, "Nasumični izvori", 1);
         var compMatchSeg = SeedSegment(db, "compression-match", "comp-match", "Rekonstrukcija kompresije", 1);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freqToNorm, normToFreq, toleranceWidthFraction } from "./EqFrequencySweepQuestion";
+import { formatCursorHz, freqToNorm, normToFreq, toleranceWidthFraction } from "./EqFrequencySweepQuestion";
 
 describe("EqFrequencySweepQuestion log-frequency scale helpers", () => {
   it("maps 20 Hz to 0 and 20000 Hz to 1, clamping outside bounds", () => {
@@ -44,5 +44,14 @@ describe("EqFrequencySweepQuestion log-frequency scale helpers", () => {
     }
 
     expect(toleranceWidthFraction(0.25)).toBeCloseTo(widthFraction / 2, 10);
+  });
+
+  it("formats the cursor frequency as Hz below 1 kHz and kHz above", () => {
+    expect(formatCursorHz(20)).toBe("20 Hz");
+    expect(formatCursorHz(847.4)).toBe("847 Hz");
+    expect(formatCursorHz(1000)).toBe("1 kHz");
+    expect(formatCursorHz(2347.3)).toBe("2.35 kHz");
+    expect(formatCursorHz(12500)).toBe("12.5 kHz");
+    expect(formatCursorHz(20000)).toBe("20 kHz");
   });
 });

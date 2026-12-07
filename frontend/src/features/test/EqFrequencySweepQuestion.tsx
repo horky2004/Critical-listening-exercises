@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { playAnswerCue } from "../../audio/answerCue";
 import { audioFailureMessage } from "../../audio/audioErrors";
 import { useClientDspPlayer } from "../../audio/useClientDspPlayer";
 import { useListenHotkeys } from "../../audio/useListenHotkeys";
@@ -30,6 +31,14 @@ export function normToFreq(norm: number): number {
 
 export function toleranceWidthFraction(toleranceOctaves: number): number {
   return (2 * toleranceOctaves) / LOG_SPAN;
+}
+
+export function formatCursorHz(hz: number): string {
+  const rounded = Math.round(hz);
+  if (rounded >= 1000) {
+    return `${Number((rounded / 1000).toFixed(2))} kHz`;
+  }
+  return `${rounded} Hz`;
 }
 
 export function EqFrequencySweepQuestion({
@@ -65,6 +74,8 @@ export function EqFrequencySweepQuestion({
   const player = useClientDspPlayer();
   const [selectedNorm, setSelectedNorm] = useState(0.5);
   const [hoverNorm, setHoverNorm] = useState<number | null>(null);
+  const pickedRef = useRef(false);
+  const cuePlayedForRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [hearDry, setHearDry] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
@@ -87,8 +98,27 @@ export function EqFrequencySweepQuestion({
   useEffect(() => {
     setSelectedNorm(0.5);
     setHoverNorm(null);
+    pickedRef.current = false;
+    cuePlayedForRef.current = null;
     setHearDry(false);
   }, [question.questionIndex]);
+
+  useEffect(() => {
+    if (!feedback) {
+      return;
+    }
+    if (cuePlayedForRef.current === question.questionIndex) {
+      return;
+    }
+    cuePlayedForRef.current = question.questionIndex;
+    void playAnswerCue(feedback.isCorrect);
+  }, [feedback, question.questionIndex]);
+
+  useEffect(() => {
+    if (submitError) {
+      pickedRef.current = false;
+    }
+  }, [submitError]);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +195,18 @@ export function EqFrequencySweepQuestion({
 
   const bandFrac = toleranceWidthFraction(toleranceOctaves);
   const previewCenter = hoverNorm ?? selectedNorm;
+  const cursorHz = hoverNorm != null ? normToFreq(hoverNorm) : null;
   const targetNorm = evalData?.targetFrequencyHz != null ? freqToNorm(evalData.targetFrequencyHz) : null;
+
+  function pickFrequency(clientX: number) {
+    if (locked || submitting || pickedRef.current) {
+      return;
+    }
+    const norm = normFromPointer(clientX);
+    pickedRef.current = true;
+    setSelectedNorm(norm);
+    onSubmitAnswer({ answer: { frequencyHz: normToFreq(norm) } });
+  }
 
   return (
     <>
@@ -189,14 +230,19 @@ export function EqFrequencySweepQuestion({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              Odabrana frekvencija
+              {locked ? "Odabrana frekvencija" : "Frekvencija na kursoru"}
             </p>
-            <p className="tabular mt-1 text-3xl font-semibold tracking-tight text-accent">
-              {formatHz(Math.round(selectedHz))}
+            <p className={`tabular mt-1 text-3xl font-semibold tracking-tight ${locked ? "text-warn" : "text-accent"}`}>
+              {locked
+                ? formatCursorHz(selectedHz)
+                : cursorHz != null
+                  ? formatCursorHz(cursorHz)
+                  : "—"}
             </p>
           </div>
           <p className="text-xs text-muted">
-            Logaritamska skala (20 Hz – 20 kHz) · Tolerancija: ±{toleranceOctaves} oktave
+            Logaritamska skala (20 Hz – 20 kHz) · Tolerancija: ±{toleranceOctaves.toFixed(2)} okt.
+            {!locked ? " · Klikni na skalu za odgovor" : ""}
           </p>
         </div>
 
@@ -206,18 +252,14 @@ export function EqFrequencySweepQuestion({
             ref={trackRef}
             role="presentation"
             onMouseMove={(e) => {
-              if (!locked) {
+              if (!locked && !submitting) {
                 setHoverNorm(normFromPointer(e.clientX));
               }
             }}
             onMouseLeave={() => setHoverNorm(null)}
-            onClick={(e) => {
-              if (!locked) {
-                setSelectedNorm(normFromPointer(e.clientX));
-              }
-            }}
+            onClick={(e) => pickFrequency(e.clientX)}
             className={`relative h-24 w-full overflow-hidden rounded-xl border border-line bg-panel-2 ${
-              locked ? "cursor-default" : "cursor-crosshair"
+              locked || submitting ? "cursor-default" : "cursor-crosshair"
             }`}
           >
             {/* Octave grid lines */}
@@ -233,7 +275,7 @@ export function EqFrequencySweepQuestion({
             })}
 
             {/* Pre-submit cursor/selection tolerance band (constant pixel width across scale) */}
-            {!locked && (
+            {!locked && hoverNorm != null && (
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 bottom-0 border-x border-accent/50 bg-accent/15 transition-none"
@@ -263,14 +305,41 @@ export function EqFrequencySweepQuestion({
               </>
             )}
 
-            {/* Student marker */}
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute top-0 bottom-0 w-0.5 ${
-                locked ? (feedback?.isCorrect ? "bg-good" : "bg-bad") : "bg-accent"
-              }`}
-              style={{ left: `${selectedNorm * 100}%` }}
-            />
+            {!locked && hoverNorm != null && cursorHz != null && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 bottom-0 w-px bg-accent"
+                  style={{ left: `${hoverNorm * 100}%` }}
+                />
+                <div
+                  className="pointer-events-none absolute z-10 -translate-x-1/2"
+                  style={{ left: `${hoverNorm * 100}%`, top: 6 }}
+                >
+                  <span className="whitespace-nowrap rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-on-accent tabular">
+                    {formatCursorHz(cursorHz)}
+                  </span>
+                </div>
+              </>
+            )}
+
+            {locked && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 bottom-0 z-[1] w-1 -translate-x-1/2 bg-warn"
+                  style={{ left: `${selectedNorm * 100}%` }}
+                />
+                <div
+                  className="pointer-events-none absolute z-[2] -translate-x-1/2"
+                  style={{ left: `${selectedNorm * 100}%`, top: 6 }}
+                >
+                  <span className="whitespace-nowrap rounded-md bg-warn px-2 py-0.5 text-[11px] font-semibold text-bg tabular">
+                    {formatCursorHz(selectedHz)}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="relative mt-2 h-5 text-[11px] text-muted">
@@ -290,51 +359,18 @@ export function EqFrequencySweepQuestion({
           </div>
         </div>
 
-        <input
-          type="range"
-          min={0}
-          max={1000}
-          step={1}
-          value={Math.round(selectedNorm * 1000)}
-          disabled={locked || submitting}
-          aria-label="Frekvencija (logaritamska skala)"
-          onChange={(e) => setSelectedNorm(Number(e.target.value) / 1000)}
-          className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent disabled:opacity-50"
-        />
-
-        {!locked && (
-          <Button
-            className="w-full py-3.5 text-base"
-            disabled={submitting}
-            onClick={() => onSubmitAnswer({ answer: { frequencyHz: selectedHz } })}
-          >
-            Potvrdi frekvenciju ({formatHz(Math.round(selectedHz))})
-          </Button>
-        )}
       </div>
 
       {feedback && evalData && (
         <div className="mt-6 space-y-4">
-          <div
-            className={`rounded-2xl border p-5 ${
-              feedback.isCorrect
-                ? "border-good bg-good/12 text-good"
-                : "border-bad bg-bad/12 text-bad"
-            }`}
-          >
-            <p className="text-lg font-semibold">
-              {feedback.isCorrect ? strings.correct : strings.incorrect}
-            </p>
-            <p className="mt-1 text-sm text-ink">
+          <div className="rounded-2xl border border-line bg-panel p-5">
+            <p className="text-sm text-ink">
               Ciljana frekvencija:{" "}
               <strong className="tabular">{formatHz(Math.round(evalData.targetFrequencyHz ?? 0))}</strong>
               {evalData.gainDb != null ? ` (${formatGain(evalData.gainDb)})` : ""} · Tvoj odgovor:{" "}
-              <strong className="tabular">{formatHz(Math.round(evalData.studentFrequencyHz ?? selectedHz))}</strong> ·
-              Odstupanje:{" "}
-              <strong className="tabular">
-                {evalData.octaveError != null ? `${evalData.octaveError > 0 ? "+" : ""}${evalData.octaveError} okt.` : ""}
-              </strong>{" "}
-              ({evalData.centsError != null ? `${Math.round(evalData.centsError)} centi` : ""})
+              <strong className="tabular text-warn">
+                {formatHz(Math.round(evalData.studentFrequencyHz ?? selectedHz))}
+              </strong>
             </p>
           </div>
 
