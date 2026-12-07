@@ -8,6 +8,7 @@ import { Button } from "../../components/Button";
 import { strings } from "../../lib/strings";
 import { EqListenBar } from "../listen/EqListenBar";
 import type { QuestionRendererProps } from "./ExerciseRendererProps";
+import "./sslMixer.css";
 
 const EMPTY_MUTED: ReadonlySet<string> = new Set();
 
@@ -295,90 +296,112 @@ export function RoughMixQuestion({
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {stems.map((stem) => {
-              const db = gainsDb[stem.role] ?? 0;
-              const isMuted = muted.has(stem.role);
-              const isSolo = soloRole === stem.role;
-              const stemEval = evalData?.stems?.find((s) => s.role === stem.role);
+          <div className="ssl-desk" role="group" aria-label="Miks pult, 4 kanala">
+            <div className="ssl-desk-rail">
+              {stems.map((stem, index) => {
+                const db = gainsDb[stem.role] ?? 0;
+                const isMuted = muted.has(stem.role);
+                const isSolo = soloRole === stem.role;
+                const stemEval = evalData?.stems?.find((s) => s.role === stem.role);
+                const channel = String(index + 1).padStart(2, "0");
 
-              return (
-                <div
-                  key={stem.role}
-                  className="rounded-xl border border-line bg-panel-2 p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink">{stem.label}</span>
-                    <div className="flex items-center gap-1.5">
+                return (
+                  <div
+                    key={stem.role}
+                    className={`ssl-strip${isMuted ? " is-cut" : ""}`}
+                  >
+                    <div className="ssl-strip-index">CH {channel}</div>
+
+                    <div className="ssl-buttons">
                       <button
                         type="button"
                         onClick={() => toggleMute(stem.role)}
-                        className={`rounded-md border px-2 py-0.5 text-xs font-semibold transition ${
-                          isMuted
-                            ? "border-bad bg-bad/15 text-bad"
-                            : "border-line bg-panel text-muted hover:text-ink"
-                        }`}
+                        aria-pressed={isMuted}
+                        aria-label={`${stem.label} cut / mute`}
+                        className="ssl-btn ssl-btn-cut"
                       >
-                        M
+                        CUT
                       </button>
                       <button
                         type="button"
                         onClick={() => setSoloRole(isSolo ? null : stem.role)}
-                        className={`rounded-md border px-2 py-0.5 text-xs font-semibold transition ${
-                          isSolo
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-line bg-panel text-muted hover:text-ink"
-                        }`}
+                        aria-pressed={isSolo}
+                        aria-label={`${stem.label} solo`}
+                        className="ssl-btn ssl-btn-solo"
                       >
-                        S
+                        SOLO
                       </button>
                     </div>
-                  </div>
 
-                  <div className="flex items-baseline justify-between text-xs text-muted">
-                    <span>Razina</span>
-                    <strong className="tabular text-base font-semibold text-accent">
-                      {formatDb(db)}
-                    </strong>
-                  </div>
-
-                  <input
-                    type="range"
-                    min={minGainDb}
-                    max={maxGainDb}
-                    step={0.5}
-                    value={db}
-                    disabled={locked || submitting}
-                    aria-label={`${stem.label} razina (dB)`}
-                    onChange={(e) =>
-                      setGainsDb((prev) => ({ ...prev, [stem.role]: Number(e.target.value) }))
-                    }
-                    className="h-2.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-accent disabled:opacity-50"
-                  />
-
-                  <div className="flex justify-between text-[11px] text-muted tabular">
-                    <span>{minGainDb} dB</span>
-                    <span>0 dB</span>
-                    <span>+{maxGainDb} dB</span>
-                  </div>
-
-                  {stemEval && (
-                    <p className="border-t border-line pt-2 text-xs text-ink tabular">
-                      Cilj: <strong>{formatDb(stemEval.targetGainDb)}</strong> · Relativno odstupanje:{" "}
-                      <strong
-                        className={
-                          Math.abs(stemEval.relativeErrorDb) <= toleranceRmsDb
-                            ? "text-good"
-                            : "text-bad"
-                        }
+                    <div className="ssl-fader-well">
+                      <div className="ssl-scale" aria-hidden="true">
+                        <span className="ssl-scale-max">
+                          {maxGainDb > 0 ? `+${maxGainDb}` : maxGainDb}
+                        </span>
+                        {minGainDb < 0 && maxGainDb > 0 && (
+                          <span
+                            className="ssl-scale-zero"
+                            style={{
+                              top: `${((maxGainDb - 0) / (maxGainDb - minGainDb)) * 100}%`
+                            }}
+                          >
+                            0
+                          </span>
+                        )}
+                        <span className="ssl-scale-min">{minGainDb}</span>
+                      </div>
+                      <div
+                        className="ssl-fader-slot"
+                        onDoubleClick={() => {
+                          if (locked || submitting) {
+                            return;
+                          }
+                          setGainsDb((prev) => ({ ...prev, [stem.role]: 0 }));
+                        }}
                       >
-                        {formatDb(stemEval.relativeErrorDb)}
-                      </strong>
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                        <input
+                          type="range"
+                          min={minGainDb}
+                          max={maxGainDb}
+                          step={0.5}
+                          value={db}
+                          disabled={locked || submitting}
+                          aria-label={`${stem.label} razina (dB)`}
+                          title="Dvostruki klik vraća na 0 dB"
+                          onChange={(e) =>
+                            setGainsDb((prev) => ({
+                              ...prev,
+                              [stem.role]: Number(e.target.value)
+                            }))
+                          }
+                          className="ssl-fader"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="ssl-readout tabular">{formatDb(db)}</div>
+                    <div className="ssl-scribble">{stem.label}</div>
+
+                    {stemEval && (
+                      <p className="ssl-eval tabular">
+                        Cilj: <strong>{formatDb(stemEval.targetGainDb)}</strong>
+                        <br />
+                        Odstupanje:{" "}
+                        <strong
+                          className={
+                            Math.abs(stemEval.relativeErrorDb) <= toleranceRmsDb
+                              ? "is-good"
+                              : "is-bad"
+                          }
+                        >
+                          {formatDb(stemEval.relativeErrorDb)}
+                        </strong>
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {!locked && (

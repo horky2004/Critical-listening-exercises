@@ -40,7 +40,7 @@ public sealed class RoughMixGenerator : IQuestionGenerator
             };
 
             questions.Add(new GeneratedQuestion(
-                Prompt: "Zapamti balans referentnog miksa, zatim ga rekonstruiraj pomoću 4 reglera.",
+                Prompt: "Zapamti balans referentnog miksa, zatim ga rekonstruiraj pomoću 4 kanala.",
                 CorrectAnswerKey: "rough-mix",
                 Options: [],
                 Eq: null,
