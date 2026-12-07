@@ -147,9 +147,29 @@ export function EqFrequencySweepQuestion({
     });
     void player
       .load(question.audio.url)
-      .then(() => {
-        if (!cancelled) {
-          setAudioReady(true);
+      .then(async () => {
+        if (cancelled) {
+          return;
+        }
+        setAudioReady(true);
+        player.setEffect({
+          kind: "eq",
+          frequencyHz: targetFreqHz,
+          gainDb: signedTargetGainDb,
+          q: targetQ,
+          referencePadDb
+        });
+        player.setVolume(volume);
+        player.setHearDry(false);
+        try {
+          await player.play();
+          if (!cancelled) {
+            setPlaying(true);
+          }
+        } catch (cause) {
+          if (!cancelled && !(cause instanceof DOMException && cause.name === "NotAllowedError")) {
+            setAudioError(audioFailureMessage(cause));
+          }
         }
       })
       .catch((cause) => {
