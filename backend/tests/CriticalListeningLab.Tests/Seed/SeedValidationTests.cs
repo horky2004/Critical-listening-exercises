@@ -49,6 +49,11 @@ public class SeedValidationTests
                 level.QuestionCount.ShouldBe(CatalogSeeder.EqSweepQuestionCount);
                 level.PassThreshold.ShouldBe(CatalogSeeder.EqSweepPassThreshold);
             }
+            else if (level.ExerciseType == ExerciseType.StereoPan)
+            {
+                level.QuestionCount.ShouldBe(CatalogSeeder.StereoPanQuestionCount);
+                level.PassThreshold.ShouldBe(CatalogSeeder.StereoPanPassThreshold);
+            }
             else if (level.ExerciseType == ExerciseType.DelayTimeChoice)
             {
                 level.QuestionCount.ShouldBe(CatalogSeeder.DelayQuestionCount);

@@ -21,6 +21,8 @@ public static class CatalogSeeder
 
     public const int EqSweepQuestionCount = 10;
     public const int EqSweepPassThreshold = 7;
+    public const int StereoPanQuestionCount = 10;
+    public const int StereoPanPassThreshold = 7;
     public const int DelayQuestionCount = 10;
     public const int DelayPassThreshold = 8;
     public const int SixQuestionCount = 6;
@@ -312,19 +314,19 @@ public static class CatalogSeeder
         SeedExpandedLevel(db, "stereo-pan", panSeg, 1, "Tolerancija ±25",
             ExerciseType.StereoPan,
             new StereoPanConfig(-100, 100, 25, [AudioCategory.Vocal, AudioCategory.AcousticGuitar, AudioCategory.Drums], RequireMono: true),
-            SixQuestionCount, SixPassThreshold);
+            StereoPanQuestionCount, StereoPanPassThreshold);
         SeedExpandedLevel(db, "stereo-pan", panSeg, 2, "Tolerancija ±18",
             ExerciseType.StereoPan,
             new StereoPanConfig(-100, 100, 18, [AudioCategory.Vocal, AudioCategory.AcousticGuitar, AudioCategory.Drums], RequireMono: true),
-            SixQuestionCount, SixPassThreshold);
+            StereoPanQuestionCount, StereoPanPassThreshold);
         SeedExpandedLevel(db, "stereo-pan", panSeg, 3, "Tolerancija ±12",
             ExerciseType.StereoPan,
             new StereoPanConfig(-100, 100, 12, [AudioCategory.Vocal, AudioCategory.AcousticGuitar, AudioCategory.Drums], RequireMono: true),
-            SixQuestionCount, SixPassThreshold);
+            StereoPanQuestionCount, StereoPanPassThreshold);
         SeedExpandedLevel(db, "stereo-pan", panSeg, 4, "Tolerancija ±8",
             ExerciseType.StereoPan,
             new StereoPanConfig(-100, 100, 8, [AudioCategory.Vocal, AudioCategory.AcousticGuitar, AudioCategory.Drums], RequireMono: true),
-            SixQuestionCount, SixPassThreshold);
+            StereoPanQuestionCount, StereoPanPassThreshold);
 
         Require(db, "stereo-pan", "pan", 2, "stereo-pan", "pan", 1);
         Require(db, "stereo-pan", "pan", 3, "stereo-pan", "pan", 2);
