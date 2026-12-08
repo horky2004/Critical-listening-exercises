@@ -4,12 +4,21 @@ namespace CriticalListeningLab.Api.Domain.Questions;
 
 public sealed class CompressionMatchGenerator : IQuestionGenerator
 {
+    public const string PoolPrefix = "pool/compression-match/";
+
     public ExerciseType ExerciseType => ExerciseType.CompressionMatch;
 
     public IReadOnlyList<GeneratedQuestion> Generate(QuestionGenerationContext context)
     {
         var config = ExerciseConfig.ParseCompressorMatch(context.Level.ConfigJson);
-        var candidates = AssetPoolSelector.FilterByCategories(context.AssetPool, config.AllowedCategories);
+        var candidates = AssetPoolSelector.FilterByCategories(context.AssetPool, config.AllowedCategories)
+            .Where(a => a.StorageKey.StartsWith(PoolPrefix, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"Nema audio datoteka u {PoolPrefix} za Compression Match.");
+        }
         var locked = config.LockedParams
             .Select(p => p.Trim().ToLowerInvariant())
             .ToHashSet();

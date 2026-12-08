@@ -427,6 +427,9 @@ public static class CatalogSeeder
         UpsertModule(db, "compression-match", "Compression Match",
             "Rekonstrukcija parametara kompresora (ratio, attack, release) uz A/B usporedbu", 8);
         SeedSource(db, "compression-match", MixedSourceSlug, "Nasumični izvori", 1);
+        SeedPoolAsset(db, "compression-match", MixedSourceSlug, "drums",
+            $"{CompressionMatchGenerator.PoolPrefix}drums.wav", 9746, AudioCategory.Drums,
+            channelCount: 2, isPoolEligible: false);
         var compMatchSeg = SeedSegment(db, "compression-match", "comp-match", "Rekonstrukcija kompresije", 1);
 
         SeedExpandedLevel(db, "compression-match", compMatchSeg, 1, "Release (0 ms / 100 ms)",
@@ -436,7 +439,7 @@ public static class CatalogSeeder
                 [2, 4, 8], [0, 25, 50, 100], [0, 100],
                 FixedRatio: 4, FixedAttackMs: 10, FixedReleaseMs: 50, FixedThresholdDb: -18, FixedKneeDb: 3,
                 AllowOutputGain: true,
-                AllowedCategories: [AudioCategory.Drums, AudioCategory.FullMix, AudioCategory.Vocal]),
+                AllowedCategories: [AudioCategory.Drums]),
             SixQuestionCount, SixPassThreshold);
         SeedExpandedLevel(db, "compression-match", compMatchSeg, 2, "Ratio (2:1 / 8:1)",
             ExerciseType.CompressionMatch,
@@ -445,7 +448,7 @@ public static class CatalogSeeder
                 [2, 8], [0, 25, 50, 100], [0, 25, 50, 100],
                 FixedRatio: 4, FixedAttackMs: 10, FixedReleaseMs: 50, FixedThresholdDb: -18, FixedKneeDb: 3,
                 AllowOutputGain: true,
-                AllowedCategories: [AudioCategory.Drums, AudioCategory.FullMix, AudioCategory.Vocal]),
+                AllowedCategories: [AudioCategory.Drums]),
             SixQuestionCount, SixPassThreshold);
         SeedExpandedLevel(db, "compression-match", compMatchSeg, 3, "Ratio + Attack",
             ExerciseType.CompressionMatch,
@@ -454,7 +457,7 @@ public static class CatalogSeeder
                 [2, 4, 8], [0, 25, 100], [0, 25, 50, 100],
                 FixedRatio: 4, FixedAttackMs: 10, FixedReleaseMs: 50, FixedThresholdDb: -18, FixedKneeDb: 3,
                 AllowOutputGain: true,
-                AllowedCategories: [AudioCategory.Drums, AudioCategory.FullMix, AudioCategory.Vocal]),
+                AllowedCategories: [AudioCategory.Drums]),
             SixQuestionCount, SixPassThreshold);
         SeedExpandedLevel(db, "compression-match", compMatchSeg, 4, "Svi parametri (Ratio, Attack, Release)",
             ExerciseType.CompressionMatch,
@@ -463,7 +466,7 @@ public static class CatalogSeeder
                 [2, 4, 8], [0, 25, 50, 100], [0, 25, 50, 100],
                 FixedRatio: 4, FixedAttackMs: 10, FixedReleaseMs: 50, FixedThresholdDb: -18, FixedKneeDb: 3,
                 AllowOutputGain: true,
-                AllowedCategories: [AudioCategory.Drums, AudioCategory.FullMix, AudioCategory.Vocal]),
+                AllowedCategories: [AudioCategory.Drums]),
             SixQuestionCount, SixPassThreshold);
 
         Require(db, "compression-match", "comp-match", 2, "compression-match", "comp-match", 1);
@@ -549,7 +552,8 @@ public static class CatalogSeeder
     private static void SeedPoolAsset(
         AppDbContext db, string module, string source, string variant,
         string storageKey, int durationMs, AudioCategory category,
-        int channelCount = 2, string? stemGroupKey = null, string? stemRole = null)
+        int channelCount = 2, string? stemGroupKey = null, string? stemRole = null,
+        bool isPoolEligible = true)
     {
         Upsert(db.AudioAssets, new AudioAsset
         {
@@ -564,7 +568,7 @@ public static class CatalogSeeder
             ChannelCount = channelCount,
             StemGroupKey = stemGroupKey,
             StemRole = stemRole,
-            IsPoolEligible = true,
+            IsPoolEligible = isPoolEligible,
             IsEnabled = true
         });
     }

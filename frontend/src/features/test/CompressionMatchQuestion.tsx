@@ -66,6 +66,7 @@ export function CompressionMatchQuestion({
   const [attackMs, setAttackMs] = useState(attackLocked ? fixedAttackMs : allowedAttackMs[0]);
   const [releaseMs, setReleaseMs] = useState(releaseLocked ? fixedReleaseMs : allowedReleaseMs[0]);
   const [outputGainDb, setOutputGainDb] = useState(0);
+  const [thresholdDb, setThresholdDb] = useState(fixedThresholdDb);
   const [grDb, setGrDb] = useState(0);
   const [mode, setMode] = useState<CompMatchListenMode>("target");
   const [playing, setPlaying] = useState(false);
@@ -85,19 +86,21 @@ export function CompressionMatchQuestion({
     setAttackMs(attackLocked ? fixedAttackMs : allowedAttackMs[0]);
     setReleaseMs(releaseLocked ? fixedReleaseMs : allowedReleaseMs[0]);
     setOutputGainDb(0);
+    setThresholdDb(fixedThresholdDb);
     setMode("target");
   }, [question.questionIndex]);
 
   useEffect(() => {
-    engine.setParams({
+    const applied = engine.setParams({
       ratio,
       attackMs,
       releaseMs,
-      thresholdDb: fixedThresholdDb,
+      thresholdDb: 0,
       kneeDb: fixedKneeDb,
       outputGainDb
     });
-  }, [engine, ratio, attackMs, releaseMs, fixedThresholdDb, fixedKneeDb, outputGainDb]);
+    setThresholdDb(applied.thresholdDb);
+  }, [engine, ratio, attackMs, releaseMs, fixedKneeDb, outputGainDb, audioReady]);
 
   useEffect(() => {
     engine.setGrListener((val) => setGrDb(val));
@@ -151,7 +154,7 @@ export function CompressionMatchQuestion({
       ratio,
       attackMs,
       releaseMs,
-      thresholdDb: fixedThresholdDb,
+      thresholdDb: 0,
       kneeDb: fixedKneeDb,
       outputGainDb
     });
@@ -195,13 +198,12 @@ export function CompressionMatchQuestion({
         <div
           role="group"
           aria-label="Odabir signala za usporedbu"
-          className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-panel p-1.5"
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-panel p-1.5"
         >
           {(
             [
               ["target", "Ciljni zvuk (Target)"],
-              ["student", "Moj kompresor"],
-              ["dry", "Izvorni (Dry)"]
+              ["student", "Moj kompresor"]
             ] as const
           ).map(([key, label]) => (
             <button
@@ -211,7 +213,7 @@ export function CompressionMatchQuestion({
               onClick={() => selectMode(key)}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
                 mode === key
-                  ? "bg-accent text-accent-ink shadow-sm"
+                  ? "bg-accent text-white shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -220,7 +222,7 @@ export function CompressionMatchQuestion({
           ))}
         </div>
         <p className="text-center text-xs text-muted">
-          Fiksno: Threshold <strong className="tabular text-ink">{fixedThresholdDb} dB</strong> · Knee{" "}
+          Prag <strong className="tabular text-ink">{thresholdDb.toFixed(1)} dB</strong> (~10 dB GR) · Knee{" "}
           <strong className="tabular text-ink">{fixedKneeDb} dB</strong> · Tipke:{" "}
           <kbd className="rounded bg-panel-2 px-1.5 py-0.5 font-mono">Space</kbd> /{" "}
           <kbd className="rounded bg-panel-2 px-1.5 py-0.5 font-mono">C</kbd>
@@ -245,7 +247,7 @@ export function CompressionMatchQuestion({
           label="Ratio (Omjer)"
           locked={ratioLocked}
           disabled={locked || submitting}
-          options={allowedRatios.map((r) => ({ value: r, label: `${r}:1` }))}
+          options={withSelected(allowedRatios, ratio).map((r) => ({ value: r, label: `${r}:1` }))}
           unit=":1"
           selected={ratio}
           targetValue={evalData?.target?.ratio}
@@ -256,7 +258,7 @@ export function CompressionMatchQuestion({
           label="Attack (Napad)"
           locked={attackLocked}
           disabled={locked || submitting}
-          options={allowedAttackMs.map((a) => ({ value: a, label: `${a} ms` }))}
+          options={withSelected(allowedAttackMs, attackMs).map((a) => ({ value: a, label: `${a} ms` }))}
           unit=" ms"
           selected={attackMs}
           targetValue={evalData?.target?.attackMs}
@@ -267,7 +269,7 @@ export function CompressionMatchQuestion({
           label="Release (Opuštanje)"
           locked={releaseLocked}
           disabled={locked || submitting}
-          options={allowedReleaseMs.map((r) => ({ value: r, label: `${r} ms` }))}
+          options={withSelected(allowedReleaseMs, releaseMs).map((r) => ({ value: r, label: `${r} ms` }))}
           unit=" ms"
           selected={releaseMs}
           targetValue={evalData?.target?.releaseMs}
@@ -352,6 +354,13 @@ export function CompressionMatchQuestion({
   );
 }
 
+function withSelected(options: number[], selected: number): number[] {
+  if (options.includes(selected)) {
+    return options;
+  }
+  return [...options, selected].sort((a, b) => a - b);
+}
+
 function ParamSelector({
   label,
   locked,
@@ -394,10 +403,12 @@ function ParamSelector({
               className={`tabular rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
                 isTarget && !locked
                   ? "border-good bg-good/15 text-good"
-                  : isSelected
-                    ? "border-accent bg-accent text-accent-ink"
-                    : "border-line bg-panel-2 text-ink hover:border-accent/50"
-              } disabled:cursor-not-allowed disabled:opacity-60`}
+                  : isSelected && locked
+                    ? "border-accent/40 bg-[color-mix(in_srgb,var(--color-accent)_18%,var(--color-panel-2))] text-accent"
+                    : isSelected
+                      ? "border-accent bg-accent text-white"
+                      : "border-line bg-panel-2 text-ink hover:border-accent/50"
+              } disabled:cursor-not-allowed ${isSelected ? "" : "disabled:opacity-60"}`}
             >
               {opt.label}
             </button>

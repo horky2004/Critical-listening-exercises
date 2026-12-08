@@ -84,6 +84,8 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
             WriteBytes(root, $"pool/{name}.wav", dummyWav);
         }
 
+        WriteBytes(root, "pool/compression-match/drums.wav", dummyWav);
+
         foreach (var role in RoughMixStemRoles.Ordered)
         {
             WriteBytes(root, $"pool/stems/song-01/{role}.wav", dummyWav);

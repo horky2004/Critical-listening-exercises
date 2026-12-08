@@ -16,7 +16,7 @@ public class SeedValidationTests
 
         (await db.Modules.CountAsync()).ShouldBe(9);
         (await db.AudioSources.CountAsync()).ShouldBe(13);
-        (await db.AudioAssets.CountAsync()).ShouldBe(24);
+        (await db.AudioAssets.CountAsync()).ShouldBe(25);
         (await db.ExerciseSegments.CountAsync()).ShouldBe(13);
         (await db.ExerciseLevels.CountAsync()).ShouldBe(52);
         (await db.LevelUnlockRequirements.CountAsync()).ShouldBe(42);

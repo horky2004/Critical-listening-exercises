@@ -18,6 +18,14 @@ class CllCompressorProcessor extends AudioWorkletProcessor {
     super();
     this.envDb = 0.0;
     this.meterCounter = 0;
+    this.windowMinEnvDb = 0.0;
+    this.override = null;
+    this.port.onmessage = (event) => {
+      const data = event.data;
+      if (data && typeof data === "object" && typeof data.thresholdDb === "number") {
+        this.override = data;
+      }
+    };
   }
 
   process(inputs, outputs, parameters) {
@@ -32,13 +40,14 @@ class CllCompressorProcessor extends AudioWorkletProcessor {
     const outL = output[0];
     const outR = output.length > 1 ? output[1] : null;
     const frames = inL.length;
+    const over = this.override;
 
-    const ratio = Math.max(parameters.ratio[0], 1.0);
-    const attackMs = parameters.attackMs[0];
-    const releaseMs = parameters.releaseMs[0];
-    const thresholdDb = parameters.thresholdDb[0];
-    const kneeDb = Math.max(parameters.kneeDb[0], 0.0);
-    const outputGainDb = parameters.outputGainDb[0];
+    const ratio = Math.max(over?.ratio ?? parameters.ratio[0], 1.0);
+    const attackMs = over?.attackMs ?? parameters.attackMs[0];
+    const releaseMs = over?.releaseMs ?? parameters.releaseMs[0];
+    const thresholdDb = over?.thresholdDb ?? parameters.thresholdDb[0];
+    const kneeDb = Math.max(over?.kneeDb ?? parameters.kneeDb[0], 0.0);
+    const outputGainDb = over?.outputGainDb ?? parameters.outputGainDb[0];
 
     const effAttackSec = Math.max(attackMs, ZERO_MS_FLOOR) / 1000.0;
     const effReleaseSec = Math.max(releaseMs, ZERO_MS_FLOOR) / 1000.0;
@@ -49,7 +58,6 @@ class CllCompressorProcessor extends AudioWorkletProcessor {
     const invRatioMinusOne = 1.0 / ratio - 1.0;
 
     let envDb = this.envDb;
-    let minEnvDb = 0.0;
 
     for (let i = 0; i < frames; i++) {
       const sL = inL[i];
@@ -73,8 +81,8 @@ class CllCompressorProcessor extends AudioWorkletProcessor {
         envDb = releaseCoeff * envDb + (1.0 - releaseCoeff) * gainReductionDb;
       }
 
-      if (envDb < minEnvDb) {
-        minEnvDb = envDb;
+      if (envDb < this.windowMinEnvDb) {
+        this.windowMinEnvDb = envDb;
       }
 
       const gain = Math.pow(10.0, envDb / 20.0) * outLinear;
@@ -88,11 +96,12 @@ class CllCompressorProcessor extends AudioWorkletProcessor {
     this.meterCounter += frames;
     if (this.meterCounter >= 2048) {
       this.meterCounter = 0;
-      this.port.postMessage({ grDb: minEnvDb });
+      this.port.postMessage({ grDb: this.windowMinEnvDb, thresholdDb });
+      this.windowMinEnvDb = 0.0;
     }
 
     return true;
   }
 }
 
-registerProcessor("cll-compressor", CllCompressorProcessor);
+registerProcessor("cll-compressor-v3", CllCompressorProcessor);

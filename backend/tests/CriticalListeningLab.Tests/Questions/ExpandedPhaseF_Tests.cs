@@ -16,7 +16,7 @@ public sealed class ExpandedPhaseF_Tests
             Id = Guid.NewGuid(),
             AudioSourceId = Guid.NewGuid(),
             VariantSlug = "full",
-            StorageKey = "pool/drums.wav",
+            StorageKey = "pool/compression-match/drums.wav",
             MimeType = "audio/wav",
             DurationMs = 8000,
             SampleRate = 48_000,
