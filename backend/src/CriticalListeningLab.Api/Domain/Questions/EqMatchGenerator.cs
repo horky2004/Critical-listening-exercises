@@ -40,7 +40,7 @@ public sealed class EqMatchGenerator : IQuestionGenerator
             };
 
             questions.Add(new GeneratedQuestion(
-                Prompt: "Podesi EQ filtre tako da tvoj zvuk odgovara ciljnom zvuku.",
+                Prompt: "Podesi EQ filtre tako da tvoj zvuk odgovara procesiranom zvuku.",
                 CorrectAnswerKey: "eq-match",
                 Options: [],
                 Eq: null,

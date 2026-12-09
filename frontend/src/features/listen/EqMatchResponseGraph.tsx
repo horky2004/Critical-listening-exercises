@@ -233,7 +233,7 @@ export function EqMatchResponseGraph({
           {targetLine && (
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2 w-4 rounded-full bg-[#4ade80]" />
-              Ciljni EQ
+              Procesirani EQ
             </span>
           )}
           {maxDeviationHz != null && (

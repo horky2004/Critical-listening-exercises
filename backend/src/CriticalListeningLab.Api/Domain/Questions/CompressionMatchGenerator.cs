@@ -64,7 +64,7 @@ public sealed class CompressionMatchGenerator : IQuestionGenerator
             };
 
             questions.Add(new GeneratedQuestion(
-                Prompt: "Podesi parametre kompresora tako da tvoj zvuk odgovara ciljnom zvuku.",
+                Prompt: "Podesi parametre kompresora tako da tvoj zvuk odgovara procesiranom zvuku.",
                 CorrectAnswerKey: $"{ratio:0.#}:1/{attackMs}ms/{releaseMs}ms",
                 Options: [],
                 Eq: null,

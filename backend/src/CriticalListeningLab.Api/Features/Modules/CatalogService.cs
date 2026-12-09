@@ -466,15 +466,15 @@ public class CatalogService(
             ExerciseType.StereoPan =>
                 "Poslušaj poziciju signala u stereo polju i procijeni položaj od -100 (lijevo) do +100 (desno).",
             ExerciseType.GainDifference =>
-                "Usporedi izvorni i obrađeni signal i procijeni promjenu glasnoće u rasponu od -12 dB do +12 dB.",
+                "Usporedi izvorni i procesirani signal i procijeni promjenu glasnoće u rasponu od -12 dB do +12 dB.",
             ExerciseType.EqMatch =>
-                "Poslušaj ciljani EQ zvuk i podesi vlastite filtre kako bi što vjernije rekreirao njegov frekvencijski odziv.",
+                "Postavi EQ kako bi što vjernije rekreirao frekvencijsku karakteristiku procesiranog zvuka.",
             ExerciseType.DelayTimeChoice =>
                 "Poslušaj zvuk s delay efektom (uz mogućnost usporedbe s izvornim) i odaberi točno vrijeme kašnjenja.",
             ExerciseType.CompressionMatch =>
-                "Poslušaj ciljani komprimirani zvuk i podesi otključane parametre kompresora uz slobodno A/B uspoređivanje i podešavanje izlazne glasnoće.",
+                "Postavi otključane parametre kompresora kako bi ga rekreirao ciljani kompresirani zvuk.",
             ExerciseType.RoughMixMemory =>
-                "Poslušaj ciljani miks četiriju stemova, zatim zaključaj referencu i po sjećanju rekreiraj relativne glasnoće stemova.",
+                "Poslušaj i zapamti balans kanala u referentnom miksu, zatim zaključaj referencu i po sjećanju rekreiraj relativne glasnoće kanala.",
             _ => "Riješi zadatak kritičkog slušanja."
         };
 

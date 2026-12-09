@@ -202,7 +202,7 @@ export function CompressionMatchQuestion({
         >
           {(
             [
-              ["target", "Ciljni zvuk (Target)"],
+              ["target", "Procesirani zvuk"],
               ["student", "Moj kompresor"]
             ] as const
           ).map(([key, label]) => (

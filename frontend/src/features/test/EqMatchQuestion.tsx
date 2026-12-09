@@ -228,7 +228,7 @@ export function EqMatchQuestion({
         >
           {(
             [
-              ["target", "Ciljni zvuk (Target)"],
+              ["target", "Procesirani zvuk"],
               ["student", "Moj EQ"]
             ] as const
           ).map(([key, label]) => (
@@ -249,7 +249,7 @@ export function EqMatchQuestion({
         </div>
         <p className="text-center text-xs text-muted">
           Tipke: <kbd className="rounded bg-panel-2 px-1.5 py-0.5 font-mono">Space</kbd> pokreni/zaustavi ·{" "}
-          <kbd className="rounded bg-panel-2 px-1.5 py-0.5 font-mono">C</kbd> prebaci Target / Moj EQ ·
+          <kbd className="rounded bg-panel-2 px-1.5 py-0.5 font-mono">Tab</kbd> prebaci Procesirani / Moj EQ ·
           Tolerancija: ≤ {toleranceRmsDb} dB RMS
         </p>
       </div>
