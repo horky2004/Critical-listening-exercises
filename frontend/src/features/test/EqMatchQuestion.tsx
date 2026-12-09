@@ -79,6 +79,7 @@ export function EqMatchQuestion({
   const [filters, setFilters] = useState<EqFilterSpec[]>(() => [
     defaultFilterFor(allowedTypes[0], minHz, maxHz)
   ]);
+  const [activeBand, setActiveBand] = useState(0);
   const [mode, setMode] = useState<EqMatchListenMode>("target");
   const [playing, setPlaying] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
@@ -98,6 +99,7 @@ export function EqMatchQuestion({
   useEffect(() => {
     const initial = [defaultFilterFor(allowedTypes[0], minHz, maxHz)];
     setFilters(initial);
+    setActiveBand(0);
     setMode("target");
     engine.setFilters(initial);
   }, [question.questionIndex]);
@@ -185,6 +187,7 @@ export function EqMatchQuestion({
     }
     const nextType = allowedTypes[filters.length % allowedTypes.length];
     setFilters((prev) => [...prev, defaultFilterFor(nextType, minHz, maxHz)]);
+    setActiveBand(filters.length);
   }
 
   function removeBand(index: number) {
@@ -192,6 +195,12 @@ export function EqMatchQuestion({
       return;
     }
     setFilters((prev) => prev.filter((_, i) => i !== index));
+    setActiveBand((prev) => {
+      if (prev === index) {
+        return Math.max(0, index - 1);
+      }
+      return prev > index ? prev - 1 : prev;
+    });
   }
 
   const logMin = Math.log10(minHz);
@@ -215,13 +224,12 @@ export function EqMatchQuestion({
         <div
           role="group"
           aria-label="Odabir signala za usporedbu"
-          className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-panel p-1.5"
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-panel p-1.5"
         >
           {(
             [
               ["target", "Ciljni zvuk (Target)"],
-              ["student", "Moj EQ"],
-              ["dry", "Izvorni (Dry)"]
+              ["student", "Moj EQ"]
             ] as const
           ).map(([key, label]) => (
             <button
@@ -231,7 +239,7 @@ export function EqMatchQuestion({
               onClick={() => selectMode(key)}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
                 mode === key
-                  ? "bg-accent text-accent-ink shadow-sm"
+                  ? "bg-accent text-white shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -251,6 +259,17 @@ export function EqMatchQuestion({
           studentFilters={filters}
           targetFilters={evalData?.targetFilters}
           maxDeviationHz={evalData?.maxDeviationHz}
+          interactive
+          locked={locked || submitting}
+          activeIndex={activeBand}
+          minHz={minHz}
+          maxHz={maxHz}
+          minGainDb={minGainDb}
+          maxGainDb={maxGainDb}
+          minQ={minQ}
+          maxQ={maxQ}
+          onActiveIndexChange={setActiveBand}
+          onChangeFilter={updateBand}
         />
       </div>
 
@@ -261,7 +280,13 @@ export function EqMatchQuestion({
           const sliderPos = (Math.log10(Math.min(maxHz, Math.max(minHz, band.frequencyHz))) - logMin) / (logMax - logMin);
 
           return (
-            <div key={index} className="rounded-2xl border border-line bg-panel p-4 space-y-3">
+            <div
+              key={index}
+              className={`rounded-2xl border bg-panel p-4 space-y-3 ${
+                index === activeBand ? "border-accent" : "border-line"
+              }`}
+              onPointerDown={() => setActiveBand(index)}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
