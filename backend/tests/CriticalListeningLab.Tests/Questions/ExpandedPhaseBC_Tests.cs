@@ -272,6 +272,9 @@ public class ExpandedPhaseBC_Tests
         var expectedCents = Math.Round(Math.Log2(studentHz / 1000.0) * 1200.0, 1);
         root.GetProperty("octaveError").GetDouble().ShouldBe(expectedOctaves);
         root.GetProperty("centsError").GetDouble().ShouldBe(expectedCents);
+        var factor = Math.Pow(2.0, 0.5);
+        root.GetProperty("lowerBoundHz").GetDouble().ShouldBe(Math.Round(Math.Max(20.0, studentHz / factor), 1));
+        root.GetProperty("upperBoundHz").GetDouble().ShouldBe(Math.Round(Math.Min(20000.0, studentHz * factor), 1));
     }
 
     [Theory]

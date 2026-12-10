@@ -110,7 +110,10 @@ export function GainDifferenceQuestion({
   });
 
   const dbToPct = (v: number) => ((v + 12) / 24) * 100;
-  const tolWidthPct = ((toleranceDb * 2) / 24) * 100;
+  const studentCenterDb = locked ? (evalData?.studentGainDb ?? gainDb) : gainDb;
+  const bandLeftPct = Math.max(0, dbToPct(studentCenterDb - toleranceDb));
+  const bandRightPct = Math.min(100, dbToPct(studentCenterDb + toleranceDb));
+  const bandWidthPct = Math.max(0, bandRightPct - bandLeftPct);
 
   return (
     <>
@@ -156,33 +159,27 @@ export function GainDifferenceQuestion({
             />
           ))}
 
-          {!locked && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 bottom-0 border-x border-accent/50 bg-accent/15"
-              style={{
-                left: `${dbToPct(gainDb) - tolWidthPct / 2}%`,
-                width: `${tolWidthPct}%`
-              }}
-            />
-          )}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-0 bottom-0 border-x ${
+              locked
+                ? feedback?.isCorrect
+                  ? "border-good/70 bg-good/20"
+                  : "border-bad/70 bg-bad/15"
+                : "border-accent/50 bg-accent/15"
+            }`}
+            style={{
+              left: `${bandLeftPct}%`,
+              width: `${bandWidthPct}%`
+            }}
+          />
 
           {locked && evalData?.targetGainDb != null && (
-            <>
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 bottom-0 border-x border-good/70 bg-good/20"
-                style={{
-                  left: `${dbToPct(evalData.targetGainDb) - tolWidthPct / 2}%`,
-                  width: `${tolWidthPct}%`
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-good"
-                style={{ left: `${dbToPct(evalData.targetGainDb)}%` }}
-              />
-            </>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-good"
+              style={{ left: `${dbToPct(evalData.targetGainDb)}%` }}
+            />
           )}
 
           <div
@@ -190,7 +187,7 @@ export function GainDifferenceQuestion({
             className={`pointer-events-none absolute top-0 bottom-0 w-0.5 ${
               locked ? (feedback?.isCorrect ? "bg-good" : "bg-bad") : "bg-accent"
             }`}
-            style={{ left: `${dbToPct(gainDb)}%` }}
+            style={{ left: `${dbToPct(studentCenterDb)}%` }}
           />
         </div>
 

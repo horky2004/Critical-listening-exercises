@@ -268,6 +268,7 @@ export function EqFrequencySweepQuestion({
           toleranceOctaves={toleranceOctaves}
           interactive
           locked={locked}
+          isCorrect={feedback?.isCorrect}
           onHoverHz={setHoverHz}
           onPickHz={pickFrequency}
         />

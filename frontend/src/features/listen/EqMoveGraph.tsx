@@ -27,6 +27,7 @@ type EqMoveGraphProps = {
   toleranceOctaves?: number;
   interactive?: boolean;
   locked?: boolean;
+  isCorrect?: boolean;
   onHoverHz?: (hz: number | null) => void;
   onPickHz?: (hz: number) => void;
 };
@@ -38,6 +39,7 @@ export function EqMoveGraph({
   toleranceOctaves,
   interactive = false,
   locked = false,
+  isCorrect,
   onHoverHz,
   onPickHz
 }: EqMoveGraphProps) {
@@ -103,8 +105,12 @@ export function EqMoveGraph({
         {hoverBandHz != null && toleranceOctaves != null && (
           <ToleranceBand centerHz={hoverBandHz} toleranceOctaves={toleranceOctaves} fill="#3ee0c6" />
         )}
-        {targetHz != null && toleranceOctaves != null && (
-          <ToleranceBand centerHz={targetHz} toleranceOctaves={toleranceOctaves} fill="#3dd68c" />
+        {locked && studentHz != null && toleranceOctaves != null && (
+          <ToleranceBand
+            centerHz={studentHz}
+            toleranceOctaves={toleranceOctaves}
+            fill={isCorrect === false ? "#f06a6a" : "#3dd68c"}
+          />
         )}
 
         {band && <BandCurve band={band} />}

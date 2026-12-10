@@ -24,15 +24,19 @@ public sealed class GainDifferenceEvaluator : IAnswerEvaluator
         }
 
         var rounded = Math.Round(studentGainDb, 1);
+        var lowerBoundDb = Math.Round(Math.Max(-12.0, rounded - config.ToleranceDb), 2);
+        var upperBoundDb = Math.Round(Math.Min(12.0, rounded + config.ToleranceDb), 2);
         var errorDb = Math.Round(rounded - target.GainDb, 2);
-        var isCorrect = Math.Abs(errorDb) <= config.ToleranceDb + 1e-9;
+        var isCorrect = target.GainDb >= lowerBoundDb - 1e-9 && target.GainDb <= upperBoundDb + 1e-9;
 
         var evaluation = new
         {
             studentGainDb = rounded,
             targetGainDb = target.GainDb,
             errorDb,
-            toleranceDb = config.ToleranceDb
+            toleranceDb = config.ToleranceDb,
+            lowerBoundDb,
+            upperBoundDb
         };
 
         return new AnswerEvaluationResult(

@@ -23,15 +23,19 @@ public sealed class StereoPanEvaluator : IAnswerEvaluator
         }
 
         var rounded = (int)Math.Round(studentPan);
+        var lowerBoundPan = Math.Max(-100, rounded - config.TolerancePan);
+        var upperBoundPan = Math.Min(100, rounded + config.TolerancePan);
         var error = rounded - target.Pan;
-        var isCorrect = Math.Abs(error) <= config.TolerancePan;
+        var isCorrect = target.Pan >= lowerBoundPan && target.Pan <= upperBoundPan;
 
         var evaluation = new
         {
             studentPan = rounded,
             targetPan = target.Pan,
             error,
-            tolerancePan = config.TolerancePan
+            tolerancePan = config.TolerancePan,
+            lowerBoundPan,
+            upperBoundPan
         };
 
         return new AnswerEvaluationResult(

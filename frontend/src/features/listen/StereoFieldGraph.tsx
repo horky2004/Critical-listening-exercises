@@ -16,6 +16,7 @@ type StereoFieldGraphProps = {
   targetPan?: number | null;
   tolerancePan: number;
   locked?: boolean;
+  isCorrect?: boolean;
   onHoverPan?: (pan: number | null) => void;
   onPickPan?: (pan: number) => void;
 };
@@ -26,6 +27,7 @@ export function StereoFieldGraph({
   targetPan = null,
   tolerancePan,
   locked = false,
+  isCorrect,
   onHoverPan,
   onPickPan
 }: StereoFieldGraphProps) {
@@ -85,8 +87,12 @@ export function StereoFieldGraph({
         />
 
         {previewPan != null && <ToleranceBand centerPan={previewPan} tolerancePan={tolerancePan} fill="#3ee0c6" />}
-        {locked && targetPan != null && (
-          <ToleranceBand centerPan={targetPan} tolerancePan={tolerancePan} fill="#3dd68c" />
+        {locked && studentPan != null && (
+          <ToleranceBand
+            centerPan={studentPan}
+            tolerancePan={tolerancePan}
+            fill={isCorrect === false ? "#f06a6a" : "#3dd68c"}
+          />
         )}
 
         {locked && targetPan != null && (

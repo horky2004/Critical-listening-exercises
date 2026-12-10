@@ -171,6 +171,7 @@ export function StereoPanQuestion({
           targetPan={locked ? (evalData?.targetPan ?? null) : null}
           tolerancePan={tolerancePan}
           locked={locked}
+          isCorrect={feedback?.isCorrect}
           onHoverPan={setHoverPan}
           onPickPan={pickPan}
         />

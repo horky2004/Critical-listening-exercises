@@ -99,6 +99,9 @@ public sealed class ExpandedPhaseD_Tests
     [InlineData(-40, -55, 15, true)]
     [InlineData(-40, -25, 15, true)]
     [InlineData(-40, -24, 15, false)]
+    [InlineData(-75, -50, 25, true)]
+    [InlineData(-25, -50, 25, true)]
+    [InlineData(-24, -50, 25, false)]
     [InlineData(0, 0, 5, true)]
     public void StereoPan_evaluator_respects_tolerance_boundaries(int targetPan, int studentPan, int tol, bool expected)
     {
@@ -115,6 +118,9 @@ public sealed class ExpandedPhaseD_Tests
 
         var result = new StereoPanEvaluator().Evaluate(new AnswerEvaluationContext(level, question, null, payload));
         result.IsCorrect.ShouldBe(expected);
+        using var evalDoc = JsonDocument.Parse(result.EvaluationJson!);
+        evalDoc.RootElement.GetProperty("lowerBoundPan").GetInt32().ShouldBe(Math.Max(-100, studentPan - tol));
+        evalDoc.RootElement.GetProperty("upperBoundPan").GetInt32().ShouldBe(Math.Min(100, studentPan + tol));
     }
 
     [Fact]
@@ -184,6 +190,9 @@ public sealed class ExpandedPhaseD_Tests
 
         var result = new GainDifferenceEvaluator().Evaluate(new AnswerEvaluationContext(level, question, null, payload));
         result.IsCorrect.ShouldBe(expected);
+        using var evalDoc = JsonDocument.Parse(result.EvaluationJson!);
+        evalDoc.RootElement.GetProperty("lowerBoundDb").GetDouble().ShouldBe(Math.Max(-12.0, studentDb - tol), 1e-6);
+        evalDoc.RootElement.GetProperty("upperBoundDb").GetDouble().ShouldBe(Math.Min(12.0, studentDb + tol), 1e-6);
     }
 
     [Fact]

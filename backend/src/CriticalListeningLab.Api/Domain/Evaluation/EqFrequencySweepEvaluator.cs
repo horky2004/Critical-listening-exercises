@@ -22,11 +22,12 @@ public abstract class EqFrequencySweepEvaluatorBase(ExerciseType exerciseType) :
             throw new BadRequestException("Odabrana frekvencija mora biti izmedu 20 Hz i 20000 Hz.");
         }
 
-        var octaveError = Math.Log2(studentHz / target.FrequencyHz);
-        var absOctaves = Math.Abs(octaveError);
-        var isCorrect = absOctaves <= config.ToleranceOctaves + 1e-9;
-
         var factor = Math.Pow(2.0, config.ToleranceOctaves);
+        var lowerBoundExact = Math.Max(20.0, studentHz / factor);
+        var upperBoundExact = Math.Min(20000.0, studentHz * factor);
+        var octaveError = Math.Log2(studentHz / target.FrequencyHz);
+        var isCorrect = target.FrequencyHz >= lowerBoundExact - 1e-9 && target.FrequencyHz <= upperBoundExact + 1e-9;
+
         var evaluation = new
         {
             studentFrequencyHz = Math.Round(studentHz, 1),
@@ -37,8 +38,8 @@ public abstract class EqFrequencySweepEvaluatorBase(ExerciseType exerciseType) :
             octaveError = Math.Round(octaveError, 3),
             centsError = Math.Round(octaveError * 1200.0, 1),
             toleranceOctaves = config.ToleranceOctaves,
-            lowerBoundHz = Math.Round(Math.Max(20.0, target.FrequencyHz / factor), 1),
-            upperBoundHz = Math.Round(Math.Min(20000.0, target.FrequencyHz * factor), 1)
+            lowerBoundHz = Math.Round(lowerBoundExact, 1),
+            upperBoundHz = Math.Round(upperBoundExact, 1)
         };
 
         var studentPayload = new { frequencyHz = Math.Round(studentHz, 1) };
