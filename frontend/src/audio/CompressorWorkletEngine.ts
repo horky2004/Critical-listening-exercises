@@ -33,7 +33,7 @@ export type CompMatchListenMode = "target" | "student" | "dry";
  * Klijentski 3-smjerni player za EX07 (Compression Match) nad jednim cacheiranim AudioBufferom:
  * - "target": paralelni AudioWorkletNode s ciljnim postavkama
  * - "student": paralelni AudioWorkletNode sa studentovim postavkama + GR meter
- * - "dry": izvorni nekomprimirani signal
+ * - "dry": izvorni nekompresirani signal
  * Garantira 100% DSP paritet i trenutne prijelaze bez ikakvog serverskog renderiranja.
  */
 export class CompressorWorkletEngine {

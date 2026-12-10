@@ -228,8 +228,8 @@ Novi tip vježbe znači: novi član enuma + nova implementacija generatora + see
 ```json
 {
   "options": [
-    { "key": "uncompressed", "label": "Nije komprimiran", "variants": ["uncompressed"] },
-    { "key": "compressed",   "label": "Komprimiran",      "variants": ["heavy"] }
+    { "key": "uncompressed", "label": "Nije kompresiran", "variants": ["uncompressed"] },
+    { "key": "compressed",   "label": "kompresiran",      "variants": ["heavy"] }
   ]
 }
 ```
@@ -474,22 +474,22 @@ Ovaj tree postoji **jednom** u bazi, a evaluira se neovisno za svaki od četiri 
 
 Segment `detection`, `ExerciseType = CompressionChoice`, svi `QuestionCount = 14`, `PassThreshold = 12`.
 
-**Level 1** - "Je li signal komprimiran?", zahtijeva: nema (otključan od početka)
+**Level 1** - "Je li signal kompresiran?", zahtijeva: nema (otključan od početka)
 
 ```json
 { "options": [
-  { "key": "uncompressed", "label": "Nije komprimiran", "variants": ["uncompressed"] },
-  { "key": "compressed",   "label": "Komprimiran",      "variants": ["heavy"] }
+  { "key": "uncompressed", "label": "Nije kompresiran", "variants": ["uncompressed"] },
+  { "key": "compressed",   "label": "kompresiran",      "variants": ["heavy"] }
 ]}
 ```
 
-**Level 2** - "Koliko je signal komprimiran?", zahtijeva: L1
+**Level 2** - "Koliko je signal kompresiran?", zahtijeva: L1
 
 ```json
 { "options": [
-  { "key": "uncompressed", "label": "Nekomprimiran",      "variants": ["uncompressed"] },
-  { "key": "light",        "label": "Lagano komprimiran", "variants": ["light"] },
-  { "key": "heavy",        "label": "Jako komprimiran",   "variants": ["heavy"] }
+  { "key": "uncompressed", "label": "Nekompresiran",      "variants": ["uncompressed"] },
+  { "key": "light",        "label": "Lagano kompresiran", "variants": ["light"] },
+  { "key": "heavy",        "label": "Jako kompresiran",   "variants": ["heavy"] }
 ]}
 ```
 

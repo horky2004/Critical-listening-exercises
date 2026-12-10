@@ -22,7 +22,7 @@ Dokumenti:
 Aplikacija omogućuje studentima multimedije/audio produkcije da kroz nizove testova treniraju prepoznavanje:
 
 - **EQ** - koja je frekvencija promijenjena i u kojem smjeru (boost/cut)
-- **Compression** - je li signal komprimiran, koliko, i s kojim omjerom
+- **Compression** - je li signal kompresiran, koliko, i s kojim omjerom
 
 Napredak se vodi neovisno po kombinaciji **Student → Modul → Audio izvor → Exercise level**. EQ ima branching progression tree (BOOST → CUT → COMBINED), Compression linearni niz od tri levela.
 

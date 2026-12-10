@@ -215,21 +215,21 @@ public static class CatalogSeeder
 
         var detection = SeedSegment(db, "compression", "detection", "Prepoznavanje", 1);
 
-        SeedCompressionLevel(db, detection, 1, "Je li signal komprimiran?",
+        SeedCompressionLevel(db, detection, 1, "Je li signal kompresiran?",
             new CompressionLevelConfig(
             [
-                new("uncompressed", "Nije komprimiran", ["uncompressed"]),
-                new("compressed", "Komprimiran", ["heavy"])
+                new("uncompressed", "Nije kompresiran", ["uncompressed"]),
+                new("compressed", "Kompresiran", ["heavy"])
             ]),
             CompressionDetection1QuestionCount,
             CompressionDetection1PassThreshold);
 
-        SeedCompressionLevel(db, detection, 2, "Koliko je signal komprimiran?",
+        SeedCompressionLevel(db, detection, 2, "Koliko je signal kompresiran?",
             new CompressionLevelConfig(
             [
-                new("uncompressed", "Nekomprimiran", ["uncompressed"]),
-                new("light", "Lagano komprimiran", ["light"]),
-                new("heavy", "Jako komprimiran", ["heavy"])
+                new("uncompressed", "Nije kompresiran", ["uncompressed"]),
+                new("light", "Lagano kompresiran", ["light"]),
+                new("heavy", "Jako kompresiran", ["heavy"])
             ]));
 
         SeedCompressionLevel(db, detection, 3, "Koji je omjer kompresije?",

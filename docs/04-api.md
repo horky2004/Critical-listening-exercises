@@ -186,10 +186,10 @@ Lista gainova je unija svih gainova konfiguriranih na EQ levelima tog modula, pa
   "source": { "slug": "drums", "name": "Bubnjevi" },
   "mode": "compressionVariants",
   "variants": [
-    { "variantSlug": "uncompressed", "label": "Nekomprimiran",
+    { "variantSlug": "uncompressed", "label": "Nekompresiran",
       "url": "/api/audio/assets/0192f0e1-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
-    { "variantSlug": "light",    "label": "Lagano komprimiran", "url": "/api/audio/assets/0192f0e2-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
-    { "variantSlug": "heavy",    "label": "Jako komprimiran",   "url": "/api/audio/assets/0192f0e3-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
+    { "variantSlug": "light",    "label": "Lagano kompresiran", "url": "/api/audio/assets/0192f0e2-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
+    { "variantSlug": "heavy",    "label": "Jako kompresiran",   "url": "/api/audio/assets/0192f0e3-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
     { "variantSlug": "ratio-2",  "label": "2:1",  "url": "/api/audio/assets/0192f0e4-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
     { "variantSlug": "ratio-4",  "label": "4:1",  "url": "/api/audio/assets/0192f0e5-...", "durationMs": 10000, "mimeType": "audio/mpeg" },
     { "variantSlug": "ratio-12", "label": "12:1", "url": "/api/audio/assets/0192f0e6-...", "durationMs": 10000, "mimeType": "audio/mpeg" }
@@ -199,7 +199,7 @@ Lista gainova je unija svih gainova konfiguriranih na EQ levelima tog modula, pa
 
 Ovdje su nazivi varijanti i labele **namjerno vidljivi** - to je svrha practicea. Ovo je jedino mjesto u API-ju gdje se mapiranje varijante i audija otkriva klijentu; posljedice su dokumentirane u [07-decisions.md](07-decisions.md#odluka-20---practice-mode-otkriva-mapiranje-varijanti).
 
-Redoslijed varijanti je pedagoški, iz `AudioAsset.VariantSlug` poretka definiranog u seedu (od nekomprimiranog prema najagresivnijem), a ne abecedni.
+Redoslijed varijanti je pedagoški, iz `AudioAsset.VariantSlug` poretka definiranog u seedu (od nekompresiranog prema najagresivnijem), a ne abecedni.
 
 Labele dolaze sa servera, iz iste konfiguracije koja se koristi za odgovore u testu, pa se ne mogu raziđiti s njima.
 

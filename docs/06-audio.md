@@ -100,7 +100,7 @@ FLAC je odabran jer je lossless, a fajl je oko 50-60% veličine WAV-a. Kod EQ-a 
 - Format: MP3 320 kbps ili AAC 256 kbps (obrazloženje u odjeljku 4), 44.1 kHz, stereo
 - Trajanje: **približno 10 s**, sve varijante jednog izvora **identičnog trajanja i identičnog isječka** - razlika smije biti samo u kompresiji
 - Isti početak i kraj (sample-accurate), inače student prepoznaje varijantu po tome gdje ulazi bubanj
-- **Varijante moraju biti gain-matchane prije importa u aplikaciju.** Ovo je najvažniji zahtjev cijelog modula: ako je komprimirana verzija glasnija, student ne uči prepoznavati kompresiju nego glasnoću. Izjednačiti po integriranom LUFS-u, tolerancija **±0.5 LU**, i provjeriti slušanjem A/B.
+- **Varijante moraju biti gain-matchane prije importa u aplikaciju.** Ovo je najvažniji zahtjev cijelog modula: ako je kompresirana verzija glasnija, student ne uči prepoznavati kompresiju nego glasnoću. Izjednačiti po integriranom LUFS-u, tolerancija **±0.5 LU**, i provjeriti slušanjem A/B.
 - Izmjerene LUFS vrijednosti se upisuju u `AudioAsset.IntegratedLufs` da se odstupanje može provjeriti bez ponovnog mjerenja
 - Kompresija mora biti stvarno različita između varijanti (`light` vs `heavy`, te 2:1 / 4:1 / 12:1 s istim thresholdom i makeup gainom podešenim na izjednačenu glasnoću), inače je level nerješiv
 
@@ -132,7 +132,7 @@ Compression Level 3 pita "koji je omjer kompresije". Ako klijent dobije URL `com
 
 Razmatrana je i varijanta s redirectom na stabilan, obfusciran URL (npr. `/audio/blob/{guid}.mp3`) koji bi preglednik cachirao. Odbijena je jer je URL stabilan **kroz pitanja**: nakon što student odgovori na treće pitanje i dobije feedback, zna da taj konkretan URL znači `4:1`, i preostalih 11 pitanja može riješiti prepoznavanjem URL-a umjesto slušanjem. Feedback je trenutan po pitanju, pa se rupa može iskoristiti unutar istog testa.
 
-Cijena odluke je da se ista varijanta skida više puta u jednom testu. Zato su compression klipovi kratki i komprimirani:
+Cijena odluke je da se ista varijanta skida više puta u jednom testu. Zato su compression klipovi kratki i kompresirani:
 
 | Format | 10 s stereo | 14 pitanja |
 | --- | --- | --- |
@@ -252,7 +252,7 @@ Pri prijelazu na sljedeće pitanje: fade-out, `dispose` starog izvora, dohvat no
 
 ### Compression practice mode
 
-Practice za Compression je slobodno A/B prebacivanje između svih šest varijanti izvora, s **vidljivim** labelama (`Nekomprimiran`, `Lagano komprimiran`, `Jako komprimiran`, `2:1`, `4:1`, `12:1`). Svrha je da student nauči kako koji stupanj kompresije zvuči prije nego to mora prepoznati naslijepo.
+Practice za Compression je slobodno A/B prebacivanje između svih šest varijanti izvora, s **vidljivim** labelama (`Nekompresiran`, `Lagano kompresiran`, `Jako kompresiran`, `2:1`, `4:1`, `12:1`). Svrha je da student nauči kako koji stupanj kompresije zvuči prije nego to mora prepoznati naslijepo.
 
 Tehnički zahtjev koji ovo čini korisnim: **prebacivanje između varijanti mora biti trenutno i pozicijski usklađeno.** Ako student sluša 4. sekundu `uncompressed` i prebaci na `ratio-12`, mora čuti 4. sekundu te varijante, a ne početak. Bez toga usporedba nema vrijednost, jer student čuje razliku u glazbenom sadržaju umjesto razlike u obradi.
 
