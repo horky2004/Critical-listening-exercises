@@ -26,6 +26,7 @@ export const strings = {
   unavailableCohort: "Modul trenutno nije uključen za tvoju generaciju.",
   unavailableCompressionMatchTeacher:
     "Otključava se kada nastavnik uključi modul Kompresija i položiš Nivo 2 Kompresije.",
+  unlockRequirementsButton: "Preduvjeti za otključavanje",
   unlockRequirementsTitle: "Otključava se nakon:",
   unlockedModuleTitle: "Otključan novi modul",
   unlockedModulesTitle: "Otključani novi moduli",

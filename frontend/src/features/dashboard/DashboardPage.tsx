@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useModules } from "../../api/hooks";
 import { Card } from "../../components/Card";
@@ -8,6 +9,7 @@ import { strings } from "../../lib/strings";
 
 export function DashboardPage() {
   const modules = useModules();
+  const [expandedPrereqs, setExpandedPrereqs] = useState<Record<string, boolean>>({});
 
   return (
     <Shell>
@@ -27,13 +29,14 @@ export function DashboardPage() {
                 const prereqs = module.prerequisites ?? [];
                 const metCount = prereqs.filter((p) => p.isMet).length;
                 const isPrereqLocked = !module.isAvailable && module.unavailableReason === "PrerequisitesNotMet";
+                const isExpanded = Boolean(expandedPrereqs[module.slug]);
 
                 const body = (
                   <Card
                     className={`flex h-full flex-col justify-between transition duration-150 ${
                       module.isAvailable
                         ? "hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[var(--lift-card)]"
-                        : "opacity-75 border border-dashed border-line/100"
+                        : "opacity-60 border border-dashed border-line/100 border-4"
                     }`}
                   >
                     <div>
@@ -49,7 +52,7 @@ export function DashboardPage() {
                         )}
                       </div>
                     </div>
-                    <div className="mt-6">
+                    <div className="mt-8">
                       <div className="space-y-2">
                         <ProgressBar value={module.completedLevelCount} max={module.totalLevelCount} />
                         <p className="tabular text-sm text-muted">
@@ -63,30 +66,48 @@ export function DashboardPage() {
                       </div>
                       {!module.isAvailable && (
                         isPrereqLocked && prereqs.length > 0 ? (
-                          <div className="mt-4 rounded-xl border border-line/80 bg-panel-2/70 p-3">
-                            <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted">
-                              <span>{strings.unlockRequirementsTitle}</span>
-                              {prereqs.length > 1 && (
-                                <span className="tabular">
-                                  {metCount} / {prereqs.length}
-                                </span>
-                              )}
-                            </div>
-                            <ul className="mt-2 space-y-1">
-                              {prereqs.map((req) => (
-                                <li
-                                  key={req.label}
-                                  className={`flex items-start gap-2 text-xs leading-5 ${
-                                    req.isMet ? "text-good" : "text-muted"
-                                  }`}
-                                >
-                                  <span aria-hidden="true" className="mt-0.5 shrink-0 font-semibold">
-                                    {req.isMet ? "✓" : "○"}
-                                  </span>
-                                  <span className={req.isMet ? "line-through opacity-80" : ""}>{req.label}</span>
-                                </li>
-                              ))}
-                            </ul>
+                          <div className="mt-3">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setExpandedPrereqs((prev) => ({ ...prev, [module.slug]: !prev[module.slug] }))
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-panel-2 px-3 py-1 text-xs font-medium text-ink transition hover:border-accent/50"
+                            >
+                              <span>{strings.unlockRequirementsButton}</span>
+                              <span className="tabular text-muted">
+                                ({metCount}/{prereqs.length})
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className={`text-[10px] text-muted transition-transform duration-150 ${
+                                  isExpanded ? "rotate-180" : ""
+                                }`}
+                              >
+                                ▾
+                              </span>
+                            </button>
+                            {isExpanded && (
+                              <div className="mt-2.5 rounded-xl border border-line/80 bg-panel-2/70 p-3">
+                                <p className="text-xs font-medium text-muted">{strings.unlockRequirementsTitle}</p>
+                                <ul className="mt-1.5 space-y-1">
+                                  {prereqs.map((req) => (
+                                    <li
+                                      key={req.label}
+                                      className={`flex items-start gap-2 text-xs leading-5 ${
+                                        req.isMet ? "text-good" : "text-muted"
+                                      }`}
+                                    >
+                                      <span aria-hidden="true" className="mt-0.5 shrink-0 font-semibold">
+                                        {req.isMet ? "✓" : "○"}
+                                      </span>
+                                      <span className={req.isMet ? "line-through opacity-80" : ""}>{req.label}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <p className="mt-3 text-xs text-muted">
@@ -107,7 +128,7 @@ export function DashboardPage() {
                     {body}
                   </Link>
                 ) : (
-                  <div key={module.slug} aria-disabled="true">
+                  <div key={module.slug}>
                     {body}
                   </div>
                 );
