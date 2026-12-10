@@ -17,7 +17,7 @@ public sealed class CompressionMatchGenerator : IQuestionGenerator
         if (candidates.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Nema audio datoteka u {PoolPrefix} za Compression Match.");
+                $"Nema audio datoteka u {PoolPrefix} za Parametri kompresora.");
         }
         var locked = config.LockedParams
             .Select(p => p.Trim().ToLowerInvariant())

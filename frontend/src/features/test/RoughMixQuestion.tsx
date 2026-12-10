@@ -36,9 +36,10 @@ export function RoughMixQuestion({
     maxGainDb?: number;
     toleranceRmsDb?: number;
   };
-  const minGainDb = payload.minGainDb ?? -18;
+  const minGainDb = payload.minGainDb ?? -24;
   const maxGainDb = payload.maxGainDb ?? 6;
-  const toleranceRmsDb = payload.toleranceRmsDb ?? 2.0;
+  const initialGainDb = Math.max(minGainDb, Math.min(maxGainDb, -6));
+  const toleranceRmsDb = payload.toleranceRmsDb ?? 3.5;
   const stems = question.stemAudios ?? [];
   const stemsKey = stems.map((s) => `${s.role}:${s.url}`).join("|");
 
@@ -47,11 +48,13 @@ export function RoughMixQuestion({
 
   const [referenceLocked, setReferenceLocked] = useState(Boolean(question.referenceLocked));
   const [gainsDb, setGainsDb] = useState<Record<string, number>>(() =>
-    Object.fromEntries(stems.map((s) => [s.role, 0]))
+    Object.fromEntries(stems.map((s) => [s.role, initialGainDb]))
   );
   const [muted, setMuted] = useState<Set<string>>(() => new Set());
   const [soloRole, setSoloRole] = useState<string | null>(null);
   const [reviewSource, setReviewSource] = useState<"student" | "reference">("student");
+  const [peaks, setPeaks] = useState<Record<string, number>>({});
+  const [peakHolds, setPeakHolds] = useState<Record<string, number>>({});
 
   const [playing, setPlaying] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
@@ -61,14 +64,17 @@ export function RoughMixQuestion({
 
   const locked = Boolean(feedback);
   const evalData = (feedback?.evaluation ?? null) as {
+    rmsErrorDb?: number;
     relativeRmsDb?: number;
+    meanAbsErrorDb?: number;
+    maxAbsErrorDb?: number;
     toleranceRmsDb?: number;
-    meanOffsetDb?: number;
     stems?: {
       role: string;
       label: string;
       targetGainDb: number;
       studentGainDb: number;
+      errorDb?: number;
       relativeErrorDb: number;
     }[];
   } | null;
@@ -94,14 +100,51 @@ export function RoughMixQuestion({
   }, [question.questionIndex, question.referenceLocked]);
 
   useEffect(() => {
-    setGainsDb(Object.fromEntries(stems.map((s) => [s.role, 0])));
+    setGainsDb(Object.fromEntries(stems.map((s) => [s.role, initialGainDb])));
     setMuted(new Set());
     setSoloRole(null);
     setReviewSource("student");
     setLockError(null);
+    setPeaks({});
+    setPeakHolds({});
     mixer.stop(false);
     setPlaying(false);
-  }, [question.questionIndex]);
+  }, [question.questionIndex, initialGainDb]);
+
+  useEffect(() => {
+    if (!playing) {
+      setPeaks({});
+      setPeakHolds({});
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const nextRaw = mixer.getStemPeaks();
+      setPeaks((prev) => {
+        const next: Record<string, number> = {};
+        for (const stem of stems) {
+          const raw = nextRaw[stem.role] ?? 0;
+          const decayed = (prev[stem.role] ?? 0) * 0.84;
+          next[stem.role] = raw >= decayed ? raw : decayed < 0.005 ? 0 : decayed;
+        }
+        return next;
+      });
+      setPeakHolds((prev) => {
+        const next: Record<string, number> = {};
+        for (const stem of stems) {
+          const raw = nextRaw[stem.role] ?? 0;
+          const fallen = Math.max(0, (prev[stem.role] ?? 0) - 0.006);
+          next[stem.role] = raw >= fallen ? raw : fallen;
+        }
+        return next;
+      });
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing, mixer, stemsKey]);
 
   // Sva 3 koraka (referenca, miksanje, A/B usporedba) dijele iste 4 cacheirane stem trake.
   useEffect(() => {
@@ -176,6 +219,9 @@ export function RoughMixQuestion({
     stopAll();
     try {
       await lockMutation.mutateAsync(question.questionIndex);
+      setGainsDb(Object.fromEntries(stems.map((s) => [s.role, initialGainDb])));
+      setMuted(new Set());
+      setSoloRole(null);
       setReferenceLocked(true);
     } catch {
       setLockError("Zaključavanje reference nije uspjelo. Pokušaj ponovno.");
@@ -209,39 +255,6 @@ export function RoughMixQuestion({
             mixer.setVolume(next);
           }}
         />
-
-        {locked && (
-          <div
-            role="group"
-            aria-label="Usporedba miksa nakon odgovora"
-            className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-panel p-1.5"
-          >
-            <button
-              type="button"
-              disabled={!audioReady}
-              onClick={() => switchReviewSource("student")}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                reviewSource === "student"
-                  ? "bg-accent text-accent-ink shadow-sm"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              Moj miks
-            </button>
-            <button
-              type="button"
-              disabled={!audioReady}
-              onClick={() => switchReviewSource("reference")}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                reviewSource === "reference"
-                  ? "bg-accent text-accent-ink shadow-sm"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              Referentni miks (otključano)
-            </button>
-          </div>
-        )}
       </div>
 
       {!referenceLocked && !locked ? (
@@ -278,7 +291,7 @@ export function RoughMixQuestion({
                 {locked ? "Rezultat rekonstrukcije" : "Korak 2 od 2 · Rekonstrukcija miksa"}
               </p>
               <p className="text-xs text-muted mt-0.5">
-                Ocjenjuje se relativni balans između traka (tolerancija ≤ {toleranceRmsDb} dB RMS).
+                Ocjenjuje se odstupanje od točne pozicije fadera po kanalima (tolerancija ≤ {toleranceRmsDb} dB).
               </p>
             </div>
             {!locked && (
@@ -286,12 +299,12 @@ export function RoughMixQuestion({
                 variant="ghost"
                 disabled={submitting}
                 onClick={() => {
-                  setGainsDb(Object.fromEntries(stems.map((s) => [s.role, 0])));
+                  setGainsDb(Object.fromEntries(stems.map((s) => [s.role, initialGainDb])));
                   setMuted(new Set());
                   setSoloRole(null);
                 }}
               >
-                Resetiraj (0 dB)
+                Resetiraj ({initialGainDb} dB)
               </Button>
             )}
           </div>
@@ -299,10 +312,18 @@ export function RoughMixQuestion({
           <div className="ssl-desk" role="group" aria-label="Miks pult, 4 kanala">
             <div className="ssl-desk-rail">
               {stems.map((stem, index) => {
-                const db = gainsDb[stem.role] ?? 0;
-                const isMuted = muted.has(stem.role);
-                const isSolo = soloRole === stem.role;
+                const showingReference = locked && reviewSource === "reference";
+                const db = showingReference
+                  ? (referenceGainsDb[stem.role] ?? initialGainDb)
+                  : (gainsDb[stem.role] ?? initialGainDb);
+                const isMuted = showingReference ? false : muted.has(stem.role);
+                const isSolo = showingReference ? false : soloRole === stem.role;
+                const peak = peaks[stem.role] ?? 0;
+                const peakHold = peakHolds[stem.role] ?? 0;
                 const stemEval = evalData?.stems?.find((s) => s.role === stem.role);
+                const stemErrorDb = stemEval
+                  ? (stemEval.errorDb ?? stemEval.relativeErrorDb)
+                  : null;
                 const channel = String(index + 1).padStart(2, "0");
 
                 return (
@@ -315,6 +336,7 @@ export function RoughMixQuestion({
                     <div className="ssl-buttons">
                       <button
                         type="button"
+                        disabled={showingReference}
                         onClick={() => toggleMute(stem.role)}
                         aria-pressed={isMuted}
                         aria-label={`${stem.label} cut / mute`}
@@ -324,6 +346,7 @@ export function RoughMixQuestion({
                       </button>
                       <button
                         type="button"
+                        disabled={showingReference}
                         onClick={() => setSoloRole(isSolo ? null : stem.role)}
                         aria-pressed={isSolo}
                         aria-label={`${stem.label} solo`}
@@ -377,24 +400,43 @@ export function RoughMixQuestion({
                           className="ssl-fader"
                         />
                       </div>
+                      <div
+                        className="ssl-meter"
+                        aria-hidden="true"
+                        title="Vršna amplituda signala (peak)"
+                      >
+                        <div
+                          className="ssl-meter-fill"
+                          style={{
+                            clipPath: `inset(${((1 - peak) * 100).toFixed(1)}% 0 0 0)`
+                          }}
+                        />
+                        {peakHold > 0.02 && (
+                          <div
+                            className="ssl-meter-hold"
+                            style={{ bottom: `calc(${(peakHold * 100).toFixed(1)}% - 2px)` }}
+                          />
+                        )}
+                        <div className="ssl-meter-segments" />
+                      </div>
                     </div>
 
                     <div className="ssl-readout tabular">{formatDb(db)}</div>
                     <div className="ssl-scribble">{stem.label}</div>
 
-                    {stemEval && (
+                    {stemEval && stemErrorDb !== null && (
                       <p className="ssl-eval tabular">
                         Cilj: <strong>{formatDb(stemEval.targetGainDb)}</strong>
                         <br />
                         Odstupanje:{" "}
                         <strong
                           className={
-                            Math.abs(stemEval.relativeErrorDb) <= toleranceRmsDb
+                            Math.abs(stemErrorDb) <= toleranceRmsDb
                               ? "is-good"
                               : "is-bad"
                           }
                         >
-                          {formatDb(stemEval.relativeErrorDb)}
+                          {formatDb(stemErrorDb)}
                         </strong>
                       </p>
                     )}
@@ -403,6 +445,39 @@ export function RoughMixQuestion({
               })}
             </div>
           </div>
+
+          {locked && (
+            <div
+              role="group"
+              aria-label="Usporedba miksa nakon odgovora"
+              className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-panel-2 p-1.5"
+            >
+              <button
+                type="button"
+                disabled={!audioReady}
+                onClick={() => switchReviewSource("student")}
+                className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                  reviewSource === "student"
+                    ? "bg-accent text-white shadow-sm"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                Moj miks
+              </button>
+              <button
+                type="button"
+                disabled={!audioReady}
+                onClick={() => switchReviewSource("reference")}
+                className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                  reviewSource === "reference"
+                    ? "bg-accent text-white shadow-sm"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                Referentni miks (otključano)
+              </button>
+            </div>
+          )}
 
           {!locked && (
             <Button
@@ -429,10 +504,17 @@ export function RoughMixQuestion({
               {feedback.isCorrect ? strings.correct : strings.incorrect}
             </p>
             <p className="mt-1 text-sm text-ink">
-              Relativna RMS pogreška:{" "}
-              <strong className="tabular">{evalData.relativeRmsDb?.toFixed(2)} dB</strong> (dopušteno ≤{" "}
-              <strong className="tabular">{evalData.toleranceRmsDb} dB</strong>) · Ukupni pomak glasnoće:{" "}
-              <strong className="tabular">{formatDb(evalData.meanOffsetDb ?? 0)}</strong> (ne ocjenjuje se)
+              Odstupanje od točne pozicije fadera:{" "}
+              <strong className="tabular">
+                {(evalData.rmsErrorDb ?? evalData.relativeRmsDb ?? 0).toFixed(2)} dB
+              </strong>{" "}
+              (dopušteno ≤ <strong className="tabular">{evalData.toleranceRmsDb} dB</strong>)
+              {evalData.maxAbsErrorDb != null && (
+                <>
+                  {" · "}Najveće odstupanje po kanalu:{" "}
+                  <strong className="tabular">{evalData.maxAbsErrorDb.toFixed(1)} dB</strong>
+                </>
+              )}
             </p>
           </div>
           <Button

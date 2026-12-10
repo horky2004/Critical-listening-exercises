@@ -77,7 +77,8 @@ public sealed class RoughMixGenerator : IQuestionGenerator
 
             var withinMaxDiff = maxDiff is null || spread <= maxDiff.Value + 1e-9;
             var audibleSpread = spread >= Math.Min(3.0, (config.MaxGainDb - config.MinGainDb) * 0.5);
-            if (withinMaxDiff && audibleSpread)
+            var audiblePeak = values.Max() >= Math.Max(config.MinGainDb, config.MaxGainDb - 10.0);
+            if (withinMaxDiff && audibleSpread && audiblePeak)
             {
                 return values;
             }

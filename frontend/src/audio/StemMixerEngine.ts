@@ -21,6 +21,8 @@ export class StemMixerEngine {
   private buffers = new Map<string, AudioBuffer>();
   private sources: AudioBufferSourceNode[] = [];
   private stemGains = new Map<string, GainNode>();
+  private stemAnalysers = new Map<string, AnalyserNode>();
+  private meterBuffer = new Float32Array(256);
   private master: GainNode | null = null;
   private listen: GainNode | null = null;
   private gainsDb = new Map<string, number>();
@@ -105,12 +107,19 @@ export class StemMixerEngine {
     const now = ctx.currentTime;
     const sources: AudioBufferSourceNode[] = [];
     const stemGains = new Map<string, GainNode>();
+    const stemAnalysers = new Map<string, AnalyserNode>();
 
     for (const [role, buffer] of this.buffers.entries()) {
       const gain = ctx.createGain();
       gain.gain.value = this.effectiveLinearGain(role);
       gain.connect(headroom);
       stemGains.set(role, gain);
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0;
+      gain.connect(analyser);
+      stemAnalysers.set(role, analyser);
 
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -128,9 +137,37 @@ export class StemMixerEngine {
 
     this.sources = sources;
     this.stemGains = stemGains;
+    this.stemAnalysers = stemAnalysers;
     this.master = master;
     this.listen = listen;
     this.playing = true;
+  }
+
+  getStemPeaks(): Record<string, number> {
+    const peaks: Record<string, number> = {};
+    if (!this.playing) {
+      return peaks;
+    }
+
+    const buf = this.meterBuffer;
+    for (const [role, analyser] of this.stemAnalysers.entries()) {
+      analyser.getFloatTimeDomainData(buf);
+      let maxAbs = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = Math.abs(buf[i]);
+        if (v > maxAbs) {
+          maxAbs = v;
+        }
+      }
+      if (maxAbs <= 1e-5) {
+        peaks[role] = 0;
+      } else {
+        const db = 20 * Math.log10(maxAbs);
+        // Map -48 dBFS .. 0 dBFS into [0, 1]
+        peaks[role] = Math.min(1, Math.max(0, (db + 48) / 48));
+      }
+    }
+    return peaks;
   }
 
   stop(fade = true): void {
@@ -139,6 +176,7 @@ export class StemMixerEngine {
     const ctx = this.ctx;
     this.sources = [];
     this.stemGains.clear();
+    this.stemAnalysers.clear();
     this.master = null;
     this.listen = null;
     this.playing = false;

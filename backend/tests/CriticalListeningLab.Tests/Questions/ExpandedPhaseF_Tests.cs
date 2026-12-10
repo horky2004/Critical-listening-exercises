@@ -32,7 +32,7 @@ public sealed class ExpandedPhaseF_Tests
         Id = Guid.NewGuid(),
         SegmentId = Guid.NewGuid(),
         LevelNumber = 1,
-        Title = "Compression Match Test",
+        Title = "Test parametara kompresora",
         ExerciseType = ExerciseType.CompressionMatch,
         ConfigJson = ExerciseConfig.Serialize(config),
         QuestionCount = 6,

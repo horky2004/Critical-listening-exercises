@@ -71,9 +71,9 @@ public sealed class ExpandedPhaseG_Tests
     }
 
     [Fact]
-    public void RoughMix_evaluator_is_invariant_to_global_loudness_offset()
+    public void RoughMix_evaluator_measures_direct_fader_position_deviation()
     {
-        var config = new RoughMixConfig(-18, 6, 12, 1.5, 12000, ["song-01"]);
+        var config = new RoughMixConfig(-24, 6, 12, 2.5, 12000, ["song-01"]);
         var level = BuildLevel(config);
         var target = new RoughMixTarget("song-01",
         [
@@ -91,21 +91,37 @@ public sealed class ExpandedPhaseG_Tests
 
         var evaluator = new RoughMixEvaluator();
 
-        // Identical relative balance shifted down by -4.0 dB across all 4 stems -> 0.0 dB relative RMS!
+        // Exact fader match -> 0.0 dB error, passes
+        var exactPayload = JsonDocument.Parse(
+            """{"gainsDb":{"drums":-3.0,"guitar":-6.0,"bass":-1.5,"vocal":1.5}}""").RootElement;
+        var exactRes = evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, exactPayload));
+        exactRes.IsCorrect.ShouldBeTrue();
+        var exactEval = JsonDocument.Parse(exactRes.EvaluationJson!).RootElement;
+        exactEval.GetProperty("rmsErrorDb").GetDouble().ShouldBe(0.0, 1e-3);
+
+        // Small per-fader deviations (+2.0, -2.0, +1.5, -1.5 -> RMS 1.77 dB <= 2.5 dB) -> passes
+        var closePayload = JsonDocument.Parse(
+            """{"gainsDb":{"drums":-1.0,"guitar":-8.0,"bass":0.0,"vocal":0.0}}""").RootElement;
+        var closeRes = evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, closePayload));
+        closeRes.IsCorrect.ShouldBeTrue();
+        var closeEval = JsonDocument.Parse(closeRes.EvaluationJson!).RootElement;
+        var stems = closeEval.GetProperty("stems");
+        stems[0].GetProperty("errorDb").GetDouble().ShouldBe(2.0, 1e-3);
+        stems[1].GetProperty("errorDb").GetDouble().ShouldBe(-2.0, 1e-3);
+
+        // Global shift down by -4.0 dB -> 4.0 dB RMS deviation > 2.5 dB -> fails
         var shiftedPayload = JsonDocument.Parse(
             """{"gainsDb":{"drums":-7.0,"guitar":-10.0,"bass":-5.5,"vocal":-2.5}}""").RootElement;
         var shiftedRes = evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, shiftedPayload));
-        shiftedRes.IsCorrect.ShouldBeTrue();
+        shiftedRes.IsCorrect.ShouldBeFalse();
+        var shiftedEval = JsonDocument.Parse(shiftedRes.EvaluationJson!).RootElement;
+        shiftedEval.GetProperty("rmsErrorDb").GetDouble().ShouldBe(4.0, 1e-3);
 
-        var evalObj = JsonDocument.Parse(shiftedRes.EvaluationJson!).RootElement;
-        evalObj.GetProperty("relativeRmsDb").GetDouble().ShouldBe(0.0, 1e-3);
-        evalObj.GetProperty("meanOffsetDb").GetDouble().ShouldBe(-4.0, 1e-3);
-
-        // Bad relative balance (vocal buried by -8 dB relative to others) -> fails
-        var wrongPayload = JsonDocument.Parse(
-            """{"gainsDb":{"drums":-3.0,"guitar":-6.0,"bass":-1.5,"vocal":-6.5}}""").RootElement;
-        var wrongRes = evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, wrongPayload));
-        wrongRes.IsCorrect.ShouldBeFalse();
+        // Leaving all 4 faders at -24 dB starting position -> fails clearly
+        var untouchedPayload = JsonDocument.Parse(
+            """{"gainsDb":{"drums":-24.0,"guitar":-24.0,"bass":-24.0,"vocal":-24.0}}""").RootElement;
+        var untouchedRes = evaluator.Evaluate(new AnswerEvaluationContext(level, question, null, untouchedPayload));
+        untouchedRes.IsCorrect.ShouldBeFalse();
     }
 
     [Fact]

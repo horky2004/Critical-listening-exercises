@@ -426,8 +426,8 @@ public static class CatalogSeeder
         Require(db, "delay-time", "delay", 3, "delay-time", "delay", 2);
         Require(db, "delay-time", "delay", 4, "delay-time", "delay", 3);
 
-        // EX07: Compression Match
-        UpsertModule(db, "compression-match", "Compression Match",
+        // EX07: Rekonstrukcija parametara kompresora
+        UpsertModule(db, "compression-match", "Parametari kompresora",
             "Rekonstrukcija parametara kompresora (ratio, attack, release) uz A/B usporedbu", 8);
         SeedSource(db, "compression-match", MixedSourceSlug, "Nasumični izvori", 1);
         SeedPoolAsset(db, "compression-match", MixedSourceSlug, "drums",
@@ -490,17 +490,17 @@ public static class CatalogSeeder
 
         var roughMixSeg = SeedSegment(db, "rough-mix", "mix", "Miks po sjećanju", 1);
 
-        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 1, "Tolerancija ≤ 2.5 dB RMS",
+        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 1, "Tolerancija ≤ 3.5 dB",
             ExerciseType.RoughMixMemory,
-            new RoughMixConfig(-12, 6, 12, 2.5, 9746, ["song-01"]),
+            new RoughMixConfig(-24, 6, 12, 3.5, 9746, ["song-01"]),
             SixQuestionCount, SixPassThreshold);
-        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 2, "Tolerancija ≤ 1.8 dB RMS",
+        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 2, "Tolerancija ≤ 2.8 dB",
             ExerciseType.RoughMixMemory,
-            new RoughMixConfig(-15, 6, 15, 1.8, 9746, ["song-01"]),
+            new RoughMixConfig(-24, 6, 15, 2.8, 9746, ["song-01"]),
             SixQuestionCount, SixPassThreshold);
-        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 3, "Tolerancija ≤ 1.2 dB RMS",
+        SeedExpandedLevel(db, "rough-mix", roughMixSeg, 3, "Tolerancija ≤ 2.2 dB",
             ExerciseType.RoughMixMemory,
-            new RoughMixConfig(-18, 6, 18, 1.2, 9746, ["song-01"]),
+            new RoughMixConfig(-24, 6, 18, 2.2, 9746, ["song-01"]),
             SixQuestionCount, SixPassThreshold);
 
         Require(db, "rough-mix", "mix", 2, "rough-mix", "mix", 1);

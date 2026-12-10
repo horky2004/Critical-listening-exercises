@@ -43,8 +43,7 @@ public sealed class RoughMixEvaluator : IAnswerEvaluator
             studentByRole[role] = Math.Round(gainDb, 2);
         }
 
-        // Mean-centered relativna RMS pogreska: ignorira globalni pomak glasnoce i ocjenjuje
-        // iskljucivo relativni omjer 4 trake.
+        // Izravno odstupanje od tocne pozicije fadera u dB (ista skala kao kanali: -24 dB do +6 dB).
         var orderedTargets = RoughMixStemRoles.Ordered
             .Select(role => target.Stems.First(s => string.Equals(s.Role, role, StringComparison.OrdinalIgnoreCase)))
             .ToList();
@@ -52,13 +51,13 @@ public sealed class RoughMixEvaluator : IAnswerEvaluator
         var rawDiffs = new double[orderedTargets.Count];
         for (var i = 0; i < orderedTargets.Count; i++)
         {
-            rawDiffs[i] = studentByRole[orderedTargets[i].Role] - orderedTargets[i].GainDb;
+            rawDiffs[i] = Math.Round(studentByRole[orderedTargets[i].Role] - orderedTargets[i].GainDb, 2);
         }
 
-        var meanOffset = rawDiffs.Average();
-        var residuals = rawDiffs.Select(d => d - meanOffset).ToArray();
-        var relativeRmsDb = Math.Sqrt(residuals.Select(r => r * r).Average());
-        var isCorrect = relativeRmsDb <= config.ToleranceRmsDb + 1e-9;
+        var rmsErrorDb = Math.Sqrt(rawDiffs.Select(d => d * d).Average());
+        var meanAbsErrorDb = rawDiffs.Select(Math.Abs).Average();
+        var maxAbsErrorDb = rawDiffs.Select(Math.Abs).Max();
+        var isCorrect = rmsErrorDb <= config.ToleranceRmsDb + 1e-9;
 
         var stemComparisons = orderedTargets.Select((st, idx) => new
         {
@@ -66,21 +65,24 @@ public sealed class RoughMixEvaluator : IAnswerEvaluator
             label = RoughMixStemRoles.LabelFor(st.Role),
             targetGainDb = Math.Round(st.GainDb, 2),
             studentGainDb = studentByRole[st.Role],
-            relativeErrorDb = Math.Round(residuals[idx], 2)
+            errorDb = rawDiffs[idx],
+            relativeErrorDb = rawDiffs[idx]
         }).ToList();
 
         var studentAnswer = new { gainsDb = studentByRole };
         var evaluation = new
         {
-            relativeRmsDb = Math.Round(relativeRmsDb, 3),
+            rmsErrorDb = Math.Round(rmsErrorDb, 2),
+            relativeRmsDb = Math.Round(rmsErrorDb, 2),
+            meanAbsErrorDb = Math.Round(meanAbsErrorDb, 2),
+            maxAbsErrorDb = Math.Round(maxAbsErrorDb, 2),
             toleranceRmsDb = config.ToleranceRmsDb,
-            meanOffsetDb = Math.Round(meanOffset, 2),
             stems = stemComparisons
         };
 
         return new AnswerEvaluationResult(
             IsCorrect: isCorrect,
-            NormalizedAnswerKey: $"{relativeRmsDb:0.00} dB RMS",
+            NormalizedAnswerKey: $"{rmsErrorDb:0.00} dB",
             StudentAnswerJson: JsonSerializer.Serialize(studentAnswer, ExerciseConfig.JsonOptions),
             EvaluationJson: JsonSerializer.Serialize(evaluation, ExerciseConfig.JsonOptions),
             CorrectTargetJson: context.Question.TargetJson);

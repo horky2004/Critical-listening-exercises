@@ -54,7 +54,7 @@ public enum ExerciseType
     /// <summary>EX06: Detekcija vremena kasnjenja (odabir izmedu 2 opcije).</summary>
     DelayTimeChoice = 8,
 
-    /// <summary>EX07: Compression Match - rekonstrukcija parametara kompresora.</summary>
+    /// <summary>EX07: Parametri kompresora - rekonstrukcija parametara kompresora.</summary>
     CompressionMatch = 9,
 
     /// <summary>EX08: Grubi miks po sjecanju (4 stema).</summary>

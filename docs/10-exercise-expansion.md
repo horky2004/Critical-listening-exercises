@@ -27,7 +27,7 @@ Predloženi tipovi vježbi:
 | EX04 | Detekcija promjene glasnoće | Pojačanje/gušenje u dB |
 | EX05 | EQ Match | Skup EQ parametara |
 | EX06 | Detekcija vremena kašnjenja | Odabir jedne od dvije opcije |
-| EX07 | Compression Match | Skup parametara kompresora |
+| EX07 | Parametri kompresora | Skup parametara kompresora |
 | EX08 | Grubi miks | Četiri vrijednosti glasnoće |
 
 Za svaki tip treba definirati vlastiti generator zadataka, konfiguraciju razina i evaluator odgovora.
@@ -218,7 +218,7 @@ Jedan nivo vježbe se sastoji od 10 ovakvih ponavljanja. Potrebno je ispravno od
 
 **Vrednovanje:** binarno, prema odabranom identifikatoru točne opcije.
 
-### EX07 – Compression Match
+### EX07 – Parametri kompresora
 
 **Zadatak:** student sluša zvuk obrađen kompresorom te pokušava namjestiti vlastiti kompresor tako da dobije što sličniji rezultat.
 
@@ -392,7 +392,7 @@ Svaki tip zadatka mora imati jasno definiranu metodu evaluacije.
 | Gain Difference | Apsolutna razlika u dB |
 | EQ Match | RMS razlika frekvencijskih odziva u dB |
 | Delay | Točnost odabira |
-| Compression Match | Točnost diskretnih parametara i tolerancija output gaina |
+| Parametri kompresora | Točnost diskretnih parametara i tolerancija output gaina |
 | Rough Mix | RMS razlika relativnih gain vrijednosti |
 
 Evaluator treba vratiti rezultat u obliku koji može koristiti postojeći progression i scoring sustav.
@@ -477,7 +477,7 @@ Rezultat:
 
 **U ovoj fazi ne mijenjati kod.**
 
-Posebno treba donijeti odluku o broju pitanja po testnoj sesiji. Postojeći test engine prema planu koristi 14 pitanja. To je prikladno za jednostavne zadatke, ali EQ Match, Compression Match i Rough Mix mogu zahtijevati više vremena po pitanju. Preporuka je da broj pitanja bude konfigurabilan po tipu vježbe, umjesto da se bez razmišljanja svaka nova vježba prisilno uklopi u 14 pitanja.
+Posebno treba donijeti odluku o broju pitanja po testnoj sesiji. Postojeći test engine prema planu koristi 14 pitanja. To je prikladno za jednostavne zadatke, ali EQ Match, Parametri kompresora i Rough Mix mogu zahtijevati više vremena po pitanju. Preporuka je da broj pitanja bude konfigurabilan po tipu vježbe, umjesto da se bez razmišljanja svaka nova vježba prisilno uklopi u 14 pitanja.
 
 ### PHASE B – Zajednička infrastruktura za nove vježbe
 
@@ -563,7 +563,7 @@ Redoslijed:
 8. Implementirati prikaz točne obrade nakon potvrde.
 9. Testirati različite kombinacije filtara.
 
-### PHASE G – Compression Match
+### PHASE G – Parametri kompresora
 
 Implementirati EX07.
 

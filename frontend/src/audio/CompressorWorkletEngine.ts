@@ -30,7 +30,7 @@ async function ensureCompressorWorklet(ctx: AudioContext): Promise<void> {
 export type CompMatchListenMode = "target" | "student" | "dry";
 
 /**
- * Klijentski 3-smjerni player za EX07 (Compression Match) nad jednim cacheiranim AudioBufferom:
+ * Klijentski 3-smjerni player za EX07 (Parametri kompresora) nad jednim cacheiranim AudioBufferom:
  * - "target": paralelni AudioWorkletNode s ciljnim postavkama
  * - "student": paralelni AudioWorkletNode sa studentovim postavkama + GR meter
  * - "dry": izvorni nekompresirani signal

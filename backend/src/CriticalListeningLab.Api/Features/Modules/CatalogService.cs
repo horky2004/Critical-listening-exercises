@@ -577,7 +577,7 @@ public class CatalogService(
             ExerciseType.CompressionMatch =>
                 "Postavi otključane parametre kompresora kako bi ga rekreirao ciljani kompresirani zvuk.",
             ExerciseType.RoughMixMemory =>
-                "Poslušaj i zapamti balans kanala u referentnom miksu, zatim zaključaj referencu i po sjećanju rekreiraj relativne glasnoće kanala.",
+                "Poslušaj i zapamti balans kanala u referentnom miksu, zatim zaključaj referencu i po sjećanju rekreiraj točne pozicije fadera po kanalima.",
             _ => "Riješi zadatak kritičkog slušanja."
         };
 

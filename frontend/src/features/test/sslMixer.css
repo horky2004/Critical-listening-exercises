@@ -105,9 +105,9 @@
   display: flex;
   align-items: stretch;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  padding: 8px 4px 6px;
+  padding: 8px 6px 6px;
   border-radius: 6px;
   background: var(--ssl-inset);
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
@@ -115,7 +115,7 @@
 
 .ssl-scale {
   position: relative;
-  width: 28px;
+  width: 24px;
   height: 228px;
   color: #8a8478;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -149,8 +149,54 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  width: 38px;
   height: 228px;
+}
+
+.ssl-meter {
+  position: relative;
+  width: 10px;
+  height: 228px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #0a0c0e;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.ssl-meter-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    #22c55e 0%,
+    #4ade80 58%,
+    #facc15 78%,
+    #f97316 90%,
+    #ef4444 100%
+  );
+  will-change: clip-path;
+}
+
+.ssl-meter-segments {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 4px,
+    rgba(10, 12, 14, 0.72) 4px 6px
+  );
+  pointer-events: none;
+}
+
+.ssl-meter-hold {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 2px;
+  border-radius: 1px;
+  background: #f8fafc;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.65);
+  pointer-events: none;
 }
 
 .ssl-desk input[type="range"].ssl-fader {
