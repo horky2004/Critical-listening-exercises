@@ -45,9 +45,11 @@ export function DashboardPage() {
                       <ProgressBar value={module.completedLevelCount} max={module.totalLevelCount} />
                       <p className="tabular text-sm text-muted">
                         {module.completedLevelCount}/{module.totalLevelCount} savladano ·{" "}
-                        {module.sourceCount === 1
-                          ? "nasumični izvori"
-                          : `${module.sourceCount} audio izvora`}
+                        {module.slug === "adaptive-eq"
+                          ? "ružičasti šum"
+                          : module.sourceCount === 1
+                            ? "nasumični izvori"
+                            : `${module.sourceCount} audio izvora`}
                       </p>
                     </div>
                     {!module.isAvailable && (

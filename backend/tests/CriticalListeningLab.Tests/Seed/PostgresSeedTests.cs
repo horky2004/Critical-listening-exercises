@@ -30,7 +30,7 @@ public class PostgresSeedTests
         await CatalogSeeder.EnsureAsync(db);
 
         var levels = await db.ExerciseLevels.AsNoTracking().ToListAsync();
-        levels.Count.ShouldBe(52);
+        levels.Count.ShouldBe(55);
 
         foreach (var level in levels)
         {

@@ -64,22 +64,51 @@ function PreviewBody({
   preview: PreviewResponse;
   onStartTest: () => void;
 }) {
-  const hint =
-    preview.mode === "eqBand"
+  const isAdaptiveEq = preview.briefing?.exerciseType === "AdaptiveEq";
+  const hint = isAdaptiveEq
+    ? preview.briefing?.summary ?? strings.previewHint
+    : preview.mode === "eqBand"
       ? strings.previewHint
       : preview.mode === "compressionVariants"
         ? strings.previewHintCompression
         : preview.briefing?.summary ?? "";
 
+  const startGainLabel =
+    preview.gainsDb && preview.gainsDb.length > 1
+      ? `±${Math.abs(preview.gainsDb[0])} dB`
+      : preview.gainsDb && preview.gainsDb.length === 1
+        ? formatGain(preview.gainsDb[0])
+        : "±12 dB";
+
   const body = (
-    <div className="mx-auto mt-2 max-w-4xl space-y-8">
+    <div className="mx-auto mt-2 max-w-4xl space-y-6">
       <div>
         <p className="text-sm font-medium text-accent">
           {preview.module.name} · {preview.source.name}
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{preview.level.title}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">{hint}</p>
+        <p className="mt-3 text-sm leading-6 text-muted">{hint}</p>
       </div>
+      {isAdaptiveEq && preview.briefing && (
+        <div className="grid gap-4 sm:grid-cols-4">
+          <div className="rounded-2xl border border-line p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Početak</p>
+            <p className="tabular mt-1.5 text-lg font-semibold">{startGainLabel}</p>
+          </div>
+          <div className="rounded-2xl border border-line p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">2 točna zaredom</p>
+            <p className="mt-1.5 text-sm font-semibold text-good">Teže (dB pada)</p>
+          </div>
+          <div className="rounded-2xl border border-line p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">1 netočan</p>
+            <p className="mt-1.5 text-sm font-semibold text-warn">Lakše (dB raste)</p>
+          </div>
+          <div className="rounded-2xl border border-line p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Broj pokušaja</p>
+            <p className="tabular mt-1.5 text-lg font-semibold">{preview.briefing.questionCount}</p>
+          </div>
+        </div>
+      )}
       {preview.mode === "eqBand" && <EqPreview preview={preview} />}
       {preview.mode === "compressionVariants" && <CompressionPreview preview={preview} />}
       {preview.mode === "briefing" && preview.briefing && (

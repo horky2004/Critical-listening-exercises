@@ -12,6 +12,7 @@ import { ScoreDot } from "../../components/ScoreDot";
 import { Shell } from "../../components/Shell";
 import { hasFrequencyIntro, musicalEqSourceSlugs } from "../intro/introFlow";
 import { strings } from "../../lib/strings";
+import { AdaptiveEqResultCard } from "./AdaptiveEqResultCard";
 import { CompressionMatchQuestion } from "./CompressionMatchQuestion";
 import { DiscreteChoiceQuestion } from "./DiscreteChoiceQuestion";
 import { EqFrequencySweepQuestion } from "./EqFrequencySweepQuestion";
@@ -279,26 +280,34 @@ function ResultBlock({
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{session.level.title}</h1>
       </div>
-      <div className="rounded-3xl border border-line/80 bg-panel p-8 shadow-[var(--surface-shine)]">
-        <div className="flex items-center gap-6">
-          <ScoreDot
-            score={result.correctAnswers}
-            total={result.questionCount}
-            threshold={session.passThreshold}
-            className="size-20"
-          />
-          <div>
-            <p className="tabular text-5xl font-semibold tracking-tight">
-              {result.correctAnswers} / {result.questionCount}
-            </p>
-            <p className={`mt-2 text-sm font-semibold ${intro || result.passed ? "text-good" : "text-bad"}`}>
-              {outcome}
-            </p>
-            {intro && <p className="mt-2 text-sm text-muted">{introHint}</p>}
-            {!intro && result.isFirstPass && <p className="mt-2 text-sm text-accent">{strings.firstPass}</p>}
+      {result.adaptiveEq ? (
+        <AdaptiveEqResultCard
+          summary={result.adaptiveEq}
+          correctAnswers={result.correctAnswers}
+          questionCount={result.questionCount}
+        />
+      ) : (
+        <div className="rounded-3xl border border-line/80 bg-panel p-8 shadow-[var(--surface-shine)]">
+          <div className="flex items-center gap-6">
+            <ScoreDot
+              score={result.correctAnswers}
+              total={result.questionCount}
+              threshold={session.passThreshold}
+              className="size-20"
+            />
+            <div>
+              <p className="tabular text-5xl font-semibold tracking-tight">
+                {result.correctAnswers} / {result.questionCount}
+              </p>
+              <p className={`mt-2 text-sm font-semibold ${intro || result.passed ? "text-good" : "text-bad"}`}>
+                {outcome}
+              </p>
+              {intro && <p className="mt-2 text-sm text-muted">{introHint}</p>}
+              {!intro && result.isFirstPass && <p className="mt-2 text-sm text-accent">{strings.firstPass}</p>}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {result.passed && unlocked.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-muted">{strings.unlocked}</h2>

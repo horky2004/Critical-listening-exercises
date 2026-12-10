@@ -47,3 +47,4 @@ public sealed class EqFrequencyEvaluator() : DiscreteOptionEvaluatorBase(Exercis
 public sealed class EqFrequencyAndDirectionEvaluator() : DiscreteOptionEvaluatorBase(ExerciseType.EqFrequencyAndDirection);
 public sealed class CompressionChoiceEvaluator() : DiscreteOptionEvaluatorBase(ExerciseType.CompressionChoice);
 public sealed class DelayTimeChoiceEvaluator() : DiscreteOptionEvaluatorBase(ExerciseType.DelayTimeChoice);
+public sealed class AdaptiveEqEvaluator() : DiscreteOptionEvaluatorBase(ExerciseType.AdaptiveEq);

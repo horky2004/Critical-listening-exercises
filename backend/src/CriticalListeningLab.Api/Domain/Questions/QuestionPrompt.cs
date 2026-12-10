@@ -2,7 +2,7 @@ namespace CriticalListeningLab.Api.Domain.Questions;
 
 public sealed record AnswerOption(string Key, string Label);
 
-public sealed record EqBandPrompt(int FrequencyHz, int GainDb, double Q);
+public sealed record EqBandPrompt(int FrequencyHz, double GainDb, double Q);
 
 public sealed record StemAudioRef(string Role, string Label, Guid AssetId);
 

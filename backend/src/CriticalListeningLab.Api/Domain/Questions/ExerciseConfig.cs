@@ -111,6 +111,14 @@ public static class ExerciseConfig
         return config;
     }
 
+    public static AdaptiveEqConfig ParseAdaptiveEq(string json)
+    {
+        var config = JsonSerializer.Deserialize<AdaptiveEqConfig>(json, JsonOptions)
+                     ?? throw new InvalidOperationException("AdaptiveEq config je prazan.");
+        ValidateAdaptiveEq(config);
+        return config;
+    }
+
     public static object Parse(ExerciseType type, string json) => type switch
     {
         ExerciseType.EqFrequency or ExerciseType.EqFrequencyAndDirection => ParseEq(json),
@@ -122,6 +130,7 @@ public static class ExerciseConfig
         ExerciseType.DelayTimeChoice => ParseDelayTime(json),
         ExerciseType.CompressionMatch => ParseCompressorMatch(json),
         ExerciseType.RoughMixMemory => ParseRoughMix(json),
+        ExerciseType.AdaptiveEq => ParseAdaptiveEq(json),
         _ => throw new InvalidOperationException($"Nepoznat ExerciseType: {type}")
     };
 
@@ -370,6 +379,44 @@ public static class ExerciseConfig
         if (config.AllowedStemGroups is not { Count: > 0 })
         {
             throw new InvalidOperationException("RoughMix mora imati barem jednu grupu stemova.");
+        }
+    }
+
+    public static void ValidateAdaptiveEq(AdaptiveEqConfig config)
+    {
+        if (!AdaptiveEqDirections.All.Contains(config.Direction))
+        {
+            throw new InvalidOperationException("AdaptiveEq smjer mora biti 'boost', 'cut' ili 'combined'.");
+        }
+
+        if (config.FrequenciesHz is not { Count: > 0 }
+            || config.FrequenciesHz.Any(f => !ExerciseLimits.FrequenciesHz.Contains(f)))
+        {
+            throw new InvalidOperationException("AdaptiveEq sadrzi nedopustene frekvencije.");
+        }
+
+        if (config.GainLadderDb is not { Count: >= 2 })
+        {
+            throw new InvalidOperationException("AdaptiveEq mora imati barem 2 razine gaina.");
+        }
+
+        for (var i = 0; i < config.GainLadderDb.Count; i++)
+        {
+            var g = config.GainLadderDb[i];
+            if (g <= 0 || g > 18)
+            {
+                throw new InvalidOperationException("AdaptiveEq gain mora biti u rasponu (0, 18] dB.");
+            }
+
+            if (i > 0 && g >= config.GainLadderDb[i - 1])
+            {
+                throw new InvalidOperationException("AdaptiveEq ljestvica gaina mora biti strogo padajuca.");
+            }
+        }
+
+        if (config.Q <= 0)
+        {
+            throw new InvalidOperationException("AdaptiveEq Q mora biti veci od nule.");
         }
     }
 }

@@ -26,7 +26,8 @@ public class TestSessionService(
         new EqFrequencyEvaluator(),
         new EqFrequencyAndDirectionEvaluator(),
         new CompressionChoiceEvaluator(),
-        new DelayTimeChoiceEvaluator()
+        new DelayTimeChoiceEvaluator(),
+        new AdaptiveEqEvaluator()
     ]);
 
     public async Task<SessionView> StartAsync(
@@ -178,6 +179,31 @@ public class TestSessionService(
         SessionResultView? result = null;
         var isLast = questionIndex == session.QuestionCount;
 
+        if (!isLast && session.ExerciseLevel.ExerciseType == ExerciseType.AdaptiveEq)
+        {
+            var nextIndex = questionIndex + 1;
+            if (session.Questions.All(q => q.QuestionIndex != nextIndex))
+            {
+                var adaptiveConfig = ExerciseConfig.ParseAdaptiveEq(session.ExerciseLevel.ConfigJson);
+                var answeredTrials = ExtractAdaptiveTrials(session);
+                var nextState = AdaptiveEqStaircase.EvaluateProgress(adaptiveConfig, answeredTrials);
+                var previousKeys = session.Questions
+                    .Where(q => q.IsCorrect is not null)
+                    .OrderBy(q => q.QuestionIndex)
+                    .Select(q => q.CorrectAnswerKey)
+                    .ToList();
+                var nextGenerated = AdaptiveEqGenerator.GenerateNext(
+                    adaptiveConfig,
+                    nextState,
+                    previousKeys,
+                    answeredTrials.Select(t => t.GainDb).ToList(),
+                    new Random(HashCode.Combine(session.RandomSeed, nextIndex)));
+                var nextEntity = ToEntity(session.Id, nextIndex, nextGenerated, session.AudioSource.Assets.ToList());
+                session.Questions.Add(nextEntity);
+                db.TestSessionQuestions.Add(nextEntity);
+            }
+        }
+
         if (isLast)
         {
             result = await FinalizeAsync(session, ct);
@@ -302,7 +328,8 @@ public class TestSessionService(
             ScoreRules.Percentage(correct, session.QuestionCount),
             passed,
             progress.IsFirstPass,
-            unlocked);
+            unlocked,
+            BuildAdaptiveSummary(session));
     }
 
     private async Task<IReadOnlyList<UnlockedLevelView>> MusicalSourceStarterUnlocksAsync(CancellationToken ct)
@@ -427,15 +454,23 @@ public class TestSessionService(
 
     private static IReadOnlyList<int>? EqFrequencies(ExerciseLevel level)
     {
-        if (level.ExerciseType is not (ExerciseType.EqFrequency or ExerciseType.EqFrequencyAndDirection))
+        if (level.ExerciseType is ExerciseType.EqFrequency or ExerciseType.EqFrequencyAndDirection)
         {
-            return null;
+            return ExerciseConfig.ParseEq(level.ConfigJson).FrequenciesHz
+                .Distinct()
+                .OrderBy(hz => hz)
+                .ToList();
         }
 
-        return ExerciseConfig.ParseEq(level.ConfigJson).FrequenciesHz
-            .Distinct()
-            .OrderBy(hz => hz)
-            .ToList();
+        if (level.ExerciseType == ExerciseType.AdaptiveEq)
+        {
+            return ExerciseConfig.ParseAdaptiveEq(level.ConfigJson).FrequenciesHz
+                .Distinct()
+                .OrderBy(hz => hz)
+                .ToList();
+        }
+
+        return null;
     }
 
     private static SessionResultView ToResult(
@@ -445,12 +480,49 @@ public class TestSessionService(
             ScoreRules.Percentage(session.CorrectAnswers, session.QuestionCount),
             session.Passed,
             isFirstPass,
-            newlyUnlocked);
+            newlyUnlocked,
+            BuildAdaptiveSummary(session));
+
+    internal static AdaptiveEqSummary? BuildAdaptiveSummary(TestSession session)
+    {
+        if (session.ExerciseLevel.ExerciseType != ExerciseType.AdaptiveEq)
+        {
+            return null;
+        }
+
+        var config = ExerciseConfig.ParseAdaptiveEq(session.ExerciseLevel.ConfigJson);
+        return AdaptiveEqStaircase.ComputeSummary(config, ExtractAdaptiveTrials(session));
+    }
+
+    private static List<AdaptiveEqAnsweredTrial> ExtractAdaptiveTrials(TestSession session) =>
+        session.Questions
+            .Where(q => q.IsCorrect is not null)
+            .OrderBy(q => q.QuestionIndex)
+            .Select(q =>
+            {
+                var eq = DeserializePrompt(q.PromptJson).Eq
+                         ?? throw new InvalidOperationException("AdaptiveEq pitanje nema EQ podatke.");
+                return new AdaptiveEqAnsweredTrial(q.QuestionIndex, eq.FrequencyHz, eq.GainDb, q.IsCorrect!.Value);
+            })
+            .ToList();
 
     private static QuestionView ToQuestionView(TestSession session, TestSessionQuestion question)
     {
         var prompt = DeserializePrompt(question.PromptJson);
         var exerciseType = session.ExerciseLevel.ExerciseType;
+
+        if (exerciseType == ExerciseType.AdaptiveEq)
+        {
+            return new QuestionView(
+                question.QuestionIndex,
+                session.QuestionCount,
+                prompt.Prompt,
+                prompt.AnswerOptions,
+                new AudioView($"/api/audio/assets/{EqAssetId(session)}", true),
+                prompt.Eq,
+                ExerciseType: exerciseType,
+                PromptPayload: prompt.Payload);
+        }
 
         if (!exerciseType.IsExpanded())
         {

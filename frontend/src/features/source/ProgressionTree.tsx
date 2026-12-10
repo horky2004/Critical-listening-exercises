@@ -47,8 +47,10 @@ export function ProgressionTree({
   }, []);
 
   const columns = Math.max(tree.segments.length, 1);
-  const colW = width / columns;
-  const cardW = Math.max(colW - padX * 2, 200);
+  const minColW = columns >= 3 ? 280 : 240;
+  const totalW = Math.max(width, columns * minColW);
+  const colW = totalW / columns;
+  const cardW = Math.max(colW - padX * 2, 220);
 
   const positions = new Map<string, { x: number; y: number }>();
   tree.segments.forEach((segment, column) => {
@@ -79,7 +81,7 @@ export function ProgressionTree({
 
   return (
     <div ref={box} className="w-full overflow-x-auto">
-      <div className="relative min-w-full" style={{ height: height + 56 }}>
+      <div className="relative" style={{ width: totalW, height: height + 56 }}>
         <div className="mb-3 grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {tree.segments.map((segment) => (
             <div key={segment.key} className="px-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted text-center">
@@ -87,7 +89,7 @@ export function ProgressionTree({
             </div>
           ))}
         </div>
-        <svg className="absolute top-8 left-0" width={width} height={height} aria-hidden="true">
+        <svg className="absolute top-8 left-0" width={totalW} height={height} aria-hidden="true">
           {edges.map((edge, i) => (
             <path
               key={i}

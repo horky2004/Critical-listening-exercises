@@ -34,6 +34,21 @@ export function DiscreteChoiceQuestion({
 
   const locked = Boolean(feedback);
   const isEq = Boolean(question.eq);
+  const isAdaptiveEq = question.exerciseType === "AdaptiveEq";
+  const adaptivePayload = (question.promptPayload ?? {}) as {
+    direction?: "boost" | "cut" | "combined";
+    magnitudeDb?: number;
+    consecutiveCorrect?: number;
+  };
+  const adaptiveGainLabel =
+    adaptivePayload.magnitudeDb != null
+      ? adaptivePayload.direction === "boost"
+        ? `+${adaptivePayload.magnitudeDb} dB`
+        : adaptivePayload.direction === "cut"
+          ? `-${adaptivePayload.magnitudeDb} dB`
+          : `±${adaptivePayload.magnitudeDb} dB`
+      : null;
+  const adaptiveStreak = adaptivePayload.consecutiveCorrect ?? 0;
   const isDelay = !isEq && question.exerciseType === "DelayTimeChoice" && Boolean(question.clientDsp);
   const hasCompare = isEq || isDelay;
   const delayDsp = (question.clientDsp ?? {}) as {
@@ -194,6 +209,35 @@ export function DiscreteChoiceQuestion({
           <SignalCompare source={source} disabled={!audioReady} onSelect={hearSource} />
         ) : (
           <p className="text-center text-sm text-muted">{strings.listenShortcutsClip}</p>
+        )}
+        {isAdaptiveEq && adaptiveGainLabel && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-4 py-2.5 text-xs sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="text-muted">Trenutna promjena:</span>
+              <strong className="tabular rounded-full border border-accent/35 bg-accent/12 px-2.5 py-0.5 font-semibold text-accent">
+                {adaptiveGainLabel}
+              </strong>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span>Niz za teže:</span>
+                <span className="inline-flex gap-1" aria-label={`${adaptiveStreak} od 2 točna zaredom`}>
+                  <span
+                    className={`inline-block size-2 rounded-full ${
+                      adaptiveStreak >= 1 ? "bg-good" : "bg-line"
+                    }`}
+                  />
+                  <span
+                    className={`inline-block size-2 rounded-full ${
+                      adaptiveStreak >= 2 ? "bg-good" : "bg-line"
+                    }`}
+                  />
+                </span>
+                <span className="tabular font-medium text-ink">{adaptiveStreak}/2</span>
+              </span>
+              <span className="hidden sm:inline">· 2 točna → dB pada · 1 netočan → dB raste</span>
+            </div>
+          </div>
         )}
       </div>
 

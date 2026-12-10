@@ -44,7 +44,9 @@ public sealed record TreeLevel(
     int PassThreshold,
     int AttemptCount,
     DateTimeOffset? FirstPassedAt,
-    IReadOnlyList<Guid> RequiredLevelIds);
+    IReadOnlyList<Guid> RequiredLevelIds,
+    double? BestThresholdDb = null,
+    string? BestThresholdStatus = null);
 
 public sealed record PracticeResponse(
     ModuleRef Module,

@@ -209,7 +209,7 @@ public class PhaseI_QaAndSecurityTests
         var list = await (await adminClient.GetAsync("/api/admin/students")).Content
             .ReadFromJsonAsync<StudentListResponse>(ApiJson.Options);
         list.ShouldNotBeNull();
-        list.Students[0].TotalLevelCount.ShouldBe(94);
+        list.Students[0].TotalLevelCount.ShouldBe(97);
     }
 
     private static (int SampleRate, int Channels, int FrameCount) ReadWavHeader(ReadOnlySpan<byte> bytes)

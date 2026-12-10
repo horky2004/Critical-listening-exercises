@@ -70,6 +70,24 @@ public sealed record RoughMixConfig(
     int? ClipDurationMs,
     IReadOnlyList<string> AllowedStemGroups);
 
+public static class AdaptiveEqDirections
+{
+    public const string Boost = "boost";
+    public const string Cut = "cut";
+    public const string Combined = "combined";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        Boost, Cut, Combined
+    };
+}
+
+public sealed record AdaptiveEqConfig(
+    string Direction,
+    IReadOnlyList<int> FrequenciesHz,
+    IReadOnlyList<double> GainLadderDb,
+    double Q);
+
 public static class EqFilterTypes
 {
     public const string HighPass = "highpass";

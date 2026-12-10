@@ -27,6 +27,8 @@ public static class CatalogSeeder
     public const int DelayPassThreshold = 8;
     public const int SixQuestionCount = 6;
     public const int SixPassThreshold = 4;
+    public const int AdaptiveEqQuestionCount = 40;
+    public const int AdaptiveEqPassThreshold = 20;
 
     public static readonly string[] CompressionVariantOrder =
         ["uncompressed", "light", "heavy", "ratio-2", "ratio-4", "ratio-12"];
@@ -39,7 +41,8 @@ public static class CatalogSeeder
         "eq-match",
         "delay-time",
         "compression-match",
-        "rough-mix"
+        "rough-mix",
+        "adaptive-eq"
     ];
 
     public const int CompressionDrumsDurationMs = 9822;
@@ -502,6 +505,29 @@ public static class CatalogSeeder
 
         Require(db, "rough-mix", "mix", 2, "rough-mix", "mix", 1);
         Require(db, "rough-mix", "mix", 3, "rough-mix", "mix", 2);
+
+        // EX09: Promjenjiva ekvalizacija (adaptivni EQ na ruzicastom sumu)
+        UpsertModule(db, "adaptive-eq", "Promjenjiva ekvalizacija",
+            "Prilagodljiva EQ vježba na ružičastom šumu — težina (dB) se dinamički prilagođava tvom uhu", 10);
+        SeedSource(db, "adaptive-eq", MixedSourceSlug, "Ružičasti šum", 1);
+        SeedAsset(db, "adaptive-eq", MixedSourceSlug, "full", "eq/pink-noise.flac", "audio/flac", 9746);
+
+        var adaptiveBoostSeg = SeedSegment(db, "adaptive-eq", "boost", "Boost", 1);
+        var adaptiveCutSeg = SeedSegment(db, "adaptive-eq", "cut", "Cut", 2);
+        var adaptiveCombinedSeg = SeedSegment(db, "adaptive-eq", "combined", "Kombinirano", 3);
+
+        SeedExpandedLevel(db, "adaptive-eq", adaptiveBoostSeg, 1, "Promjenjivo pojačanje",
+            ExerciseType.AdaptiveEq,
+            new AdaptiveEqConfig(AdaptiveEqDirections.Boost, All7, AdaptiveEqStaircase.DefaultLadderDb, ExerciseLimits.DefaultQ),
+            AdaptiveEqQuestionCount, AdaptiveEqPassThreshold);
+        SeedExpandedLevel(db, "adaptive-eq", adaptiveCutSeg, 1, "Promjenjivo gušenje",
+            ExerciseType.AdaptiveEq,
+            new AdaptiveEqConfig(AdaptiveEqDirections.Cut, All7, AdaptiveEqStaircase.DefaultLadderDb, ExerciseLimits.DefaultQ),
+            AdaptiveEqQuestionCount, AdaptiveEqPassThreshold);
+        SeedExpandedLevel(db, "adaptive-eq", adaptiveCombinedSeg, 1, "Promjenjiva kombinacija",
+            ExerciseType.AdaptiveEq,
+            new AdaptiveEqConfig(AdaptiveEqDirections.Combined, All7, AdaptiveEqStaircase.DefaultLadderDb, ExerciseLimits.DefaultQ),
+            AdaptiveEqQuestionCount, AdaptiveEqPassThreshold);
     }
 
     private static void UpsertModule(AppDbContext db, string slug, string name, string description, int sort)

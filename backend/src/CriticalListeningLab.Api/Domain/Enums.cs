@@ -58,7 +58,10 @@ public enum ExerciseType
     CompressionMatch = 9,
 
     /// <summary>EX08: Grubi miks po sjecanju (4 stema).</summary>
-    RoughMixMemory = 10
+    RoughMixMemory = 10,
+
+    /// <summary>EX09: Promjenjiva ekvalizacija - adaptivna EQ vjezba (2-down / 1-up).</summary>
+    AdaptiveEq = 11
 }
 
 public static class ExerciseTypeExtensions

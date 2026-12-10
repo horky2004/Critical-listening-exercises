@@ -70,28 +70,82 @@ public class CatalogService(
         var classicIds = classic.SelectMany(segment => segment.Levels).Select(level => level.LevelId).ToHashSet();
         var byId = tree.Segments.SelectMany(segment => segment.Levels).ToDictionary(level => level.LevelId);
 
+        var adaptiveBestByLevel = module.Slug == "adaptive-eq"
+            ? await LoadAdaptiveBestThresholdsAsync(userId, source.Id, ct)
+            : new Dictionary<Guid, (double? BestDb, string? Status)>();
+
         var segments = classic
             .Select(segment => new TreeSegment(
                 segment.Key,
                 segment.Name,
-                segment.Levels.Select(level => new TreeLevel(
-                    level.LevelId,
-                    level.LevelNumber,
-                    level.Title,
-                    level.Status,
-                    level.BestScore,
-                    level.BestScorePercentage,
-                    level.QuestionCount,
-                    level.PassThreshold,
-                    level.AttemptCount,
-                    level.FirstPassedAt,
-                    VisibleRequiredLevelIds(level, classicIds, byId))).ToList()))
+                segment.Levels.Select(level =>
+                {
+                    adaptiveBestByLevel.TryGetValue(level.LevelId, out var adaptiveBest);
+                    return new TreeLevel(
+                        level.LevelId,
+                        level.LevelNumber,
+                        level.Title,
+                        level.Status,
+                        level.BestScore,
+                        level.BestScorePercentage,
+                        level.QuestionCount,
+                        level.PassThreshold,
+                        level.AttemptCount,
+                        level.FirstPassedAt,
+                        VisibleRequiredLevelIds(level, classicIds, byId),
+                        adaptiveBest.BestDb,
+                        adaptiveBest.Status);
+                }).ToList()))
             .ToList();
 
         return new TreeResponse(
             new ModuleRef(module.Slug, module.Name),
             new SourceRef(source.Slug, source.Name),
             segments);
+    }
+
+    private async Task<Dictionary<Guid, (double? BestDb, string? Status)>> LoadAdaptiveBestThresholdsAsync(
+        Guid userId, Guid sourceId, CancellationToken ct)
+    {
+        var completedSessions = await db.TestSessions.AsNoTracking()
+            .AsSplitQuery()
+            .Include(s => s.ExerciseLevel)
+            .Include(s => s.Questions)
+            .Where(s => s.UserId == userId
+                        && s.AudioSourceId == sourceId
+                        && s.Status == TestSessionStatus.Completed
+                        && s.ExerciseLevel.ExerciseType == ExerciseType.AdaptiveEq)
+            .ToListAsync(ct);
+
+        var bestByLevel = new Dictionary<Guid, (double? BestDb, string? Status)>();
+        foreach (var group in completedSessions.GroupBy(s => s.ExerciseLevelId))
+        {
+            double? bestDb = null;
+            string? bestStatus = null;
+
+            foreach (var session in group)
+            {
+                var summary = TestSessionService.BuildAdaptiveSummary(session);
+                if (summary is null) continue;
+
+                if (summary.ReliableThresholdDb is { } dbVal)
+                {
+                    if (bestDb is null || dbVal < bestDb.Value || (dbVal == bestDb.Value && summary.ThresholdStatus == "floor"))
+                    {
+                        bestDb = dbVal;
+                        bestStatus = summary.ThresholdStatus;
+                    }
+                }
+                else if (bestDb is null && bestStatus is null)
+                {
+                    bestStatus = summary.ThresholdStatus;
+                }
+            }
+
+            bestByLevel[group.Key] = (bestDb, bestStatus);
+        }
+
+        return bestByLevel;
     }
 
     public async Task<PracticeResponse> GetPracticeAsync(
@@ -151,6 +205,11 @@ public class CatalogService(
         if (pair.level.ExerciseType is ExerciseType.EqFrequency or ExerciseType.EqFrequencyAndDirection)
         {
             return EqLevelPreview(moduleRef, sourceRef, levelRef, pair.level, source);
+        }
+
+        if (pair.level.ExerciseType == ExerciseType.AdaptiveEq)
+        {
+            return AdaptiveEqLevelPreview(moduleRef, sourceRef, levelRef, pair.level, source);
         }
 
         if (pair.level.ExerciseType == ExerciseType.CompressionChoice)
@@ -427,6 +486,50 @@ public class CatalogService(
             config.GainsDb.OrderByDescending(g => g).ToList(),
             config.Q,
             Variants: null);
+    }
+
+    private static PreviewResponse AdaptiveEqLevelPreview(
+        ModuleRef moduleRef, SourceRef sourceRef, LevelPreviewRef levelRef,
+        ExerciseLevel level, AudioSource source)
+    {
+        var asset = source.Assets.FirstOrDefault(a => a.IsEnabled && a.VariantSlug == "full")
+                    ?? throw new NotFoundException("EQ izvor nema audio asset.");
+        var config = ExerciseConfig.ParseAdaptiveEq(level.ConfigJson);
+        var startDb = (int)Math.Round(config.GainLadderDb[0]);
+        IReadOnlyList<int> gains = config.Direction switch
+        {
+            AdaptiveEqDirections.Boost => [startDb],
+            AdaptiveEqDirections.Cut => [-startDb],
+            _ => [startDb, -startDb]
+        };
+
+        var startLabel = config.Direction switch
+        {
+            AdaptiveEqDirections.Boost => $"+{startDb} dB",
+            AdaptiveEqDirections.Cut => $"-{startDb} dB",
+            _ => $"±{startDb} dB"
+        };
+
+        var summary =
+            $"Počinje na {startLabel} — težina se dinamički prilagođava tvom uhu kroz {level.QuestionCount} pokušaja. " +
+            "2 točna odgovora zaredom smanjuju dB (teže), a 1 netočan odgovor povećava dB (lakše). " +
+            "Cilj je detektirati što manju promjenu; na kraju se izračunava najmanja EQ promjena koju pouzdano čuješ.";
+
+        return new PreviewResponse(
+            moduleRef,
+            sourceRef,
+            levelRef,
+            "eqBand",
+            new PracticeAudio(asset.Id, $"/api/audio/assets/{asset.Id}", asset.DurationMs, asset.MimeType),
+            config.FrequenciesHz.OrderBy(f => f).ToList(),
+            gains,
+            config.Q,
+            Variants: null,
+            Briefing: new LevelBriefing(
+                level.ExerciseType,
+                level.QuestionCount,
+                level.PassThreshold,
+                summary));
     }
 
     private static PreviewResponse CompressionLevelPreview(

@@ -14,14 +14,15 @@ public class SeedValidationTests
         await using var db = await TestDb.CreateSeededInMemoryAsync();
         await CatalogSeeder.EnsureAsync(db);
 
-        (await db.Modules.CountAsync()).ShouldBe(9);
-        (await db.AudioSources.CountAsync()).ShouldBe(13);
-        (await db.AudioAssets.CountAsync()).ShouldBe(25);
-        (await db.ExerciseSegments.CountAsync()).ShouldBe(13);
-        (await db.ExerciseLevels.CountAsync()).ShouldBe(52);
+        (await db.Modules.CountAsync()).ShouldBe(10);
+        (await db.AudioSources.CountAsync()).ShouldBe(14);
+        (await db.AudioAssets.CountAsync()).ShouldBe(26);
+        (await db.ExerciseSegments.CountAsync()).ShouldBe(16);
+        (await db.ExerciseLevels.CountAsync()).ShouldBe(55);
         (await db.LevelUnlockRequirements.CountAsync()).ShouldBe(42);
         (await db.ExerciseLevels.CountAsync(l => l.Segment.Module.Slug == "eq")).ShouldBe(16);
         (await db.ExerciseLevels.CountAsync(l => l.Segment.Module.Slug == "compression")).ShouldBe(3);
+        (await db.ExerciseLevels.CountAsync(l => l.Segment.Module.Slug == "adaptive-eq")).ShouldBe(3);
         (await db.AudioAssets.CountAsync(a => a.IsPoolEligible)).ShouldBe(8);
     }
 
@@ -58,6 +59,11 @@ public class SeedValidationTests
             {
                 level.QuestionCount.ShouldBe(CatalogSeeder.DelayQuestionCount);
                 level.PassThreshold.ShouldBe(CatalogSeeder.DelayPassThreshold);
+            }
+            else if (level.ExerciseType == ExerciseType.AdaptiveEq)
+            {
+                level.QuestionCount.ShouldBe(CatalogSeeder.AdaptiveEqQuestionCount);
+                level.PassThreshold.ShouldBe(CatalogSeeder.AdaptiveEqPassThreshold);
             }
             else if (level.ExerciseType.IsExpanded())
             {

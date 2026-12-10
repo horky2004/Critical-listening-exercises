@@ -11,7 +11,8 @@ export type ExerciseType =
   | "EqMatch"
   | "DelayTimeChoice"
   | "CompressionMatch"
-  | "RoughMixMemory";
+  | "RoughMixMemory"
+  | "AdaptiveEq";
 
 export type StemAudioView = {
   role: string;
@@ -61,6 +62,8 @@ export type TreeLevel = {
   attemptCount: number;
   firstPassedAt: string | null;
   requiredLevelIds: string[];
+  bestThresholdDb?: number | null;
+  bestThresholdStatus?: "converged" | "floor" | "ceiling" | null;
 };
 
 export type TreeSegment = {
@@ -95,6 +98,25 @@ export type QuestionView = {
   clientDsp?: Record<string, unknown> | null;
 };
 
+export type AdaptiveEqTrialResult = {
+  questionIndex: number;
+  frequencyHz: number;
+  gainDb: number;
+  isCorrect: boolean;
+  isReversal: boolean;
+};
+
+export type AdaptiveEqSummary = {
+  direction: "boost" | "cut" | "combined";
+  reliableThresholdDb: number | null;
+  thresholdStatus: "converged" | "floor" | "ceiling";
+  lowestCorrectDb: number | null;
+  minGainReachedDb: number;
+  finalGainDb: number;
+  reversalCount: number;
+  trials: AdaptiveEqTrialResult[];
+};
+
 export type SessionResultView = {
   correctAnswers: number;
   questionCount: number;
@@ -109,6 +131,7 @@ export type SessionResultView = {
     sourceSlug: string;
     sourceName: string;
   }[];
+  adaptiveEq?: AdaptiveEqSummary | null;
 };
 
 export type SessionView = {

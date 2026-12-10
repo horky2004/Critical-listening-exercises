@@ -60,7 +60,8 @@ public sealed record SessionResultView(
     double ScorePercentage,
     bool Passed,
     bool IsFirstPass,
-    IReadOnlyList<UnlockedLevelView> NewlyUnlockedLevels);
+    IReadOnlyList<UnlockedLevelView> NewlyUnlockedLevels,
+    AdaptiveEqSummary? AdaptiveEq = null);
 
 public sealed record UnlockedLevelView(
     Guid LevelId,
