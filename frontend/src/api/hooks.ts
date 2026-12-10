@@ -171,7 +171,7 @@ export function useAdminCohorts() {
 export function useCreateCohort() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; isActive: boolean }) =>
+    mutationFn: (body: { name: string; isActive: boolean; guidedProgressionEnabled: boolean }) =>
       api.post<AdminCohortItem>("/api/admin/cohorts", body),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.adminCohorts })
   });
@@ -180,14 +180,16 @@ export function useCreateCohort() {
 export function useUpdateCohort() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { id: string; name: string; isActive: boolean }) =>
+    mutationFn: (body: { id: string; name: string; isActive: boolean; guidedProgressionEnabled: boolean }) =>
       api.put<AdminCohortItem>(`/api/admin/cohorts/${body.id}`, {
         name: body.name,
-        isActive: body.isActive
+        isActive: body.isActive,
+        guidedProgressionEnabled: body.guidedProgressionEnabled
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminCohorts });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminModules });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.modules });
     }
   });
 }

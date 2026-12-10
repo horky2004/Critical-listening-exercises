@@ -7,6 +7,7 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Questions;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.TestSessions;
+using CriticalListeningLab.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,6 +29,7 @@ public class ExpandedExercisesApiTests
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var levelId = SeedIds.Level(moduleSlug, segmentKey, levelNumber);
 
@@ -87,6 +89,7 @@ public class ExpandedExercisesApiTests
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var levelId = SeedIds.Level("rough-mix", "mix", 1);
         var createRes = await client.PostAsJsonAsync(
@@ -135,6 +138,7 @@ public class ExpandedExercisesApiTests
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var l1 = SeedIds.Level("stereo-pan", "pan", 1);
         var l2 = SeedIds.Level("stereo-pan", "pan", 2);
@@ -180,7 +184,7 @@ public class ExpandedExercisesApiTests
         last.ShouldNotBeNull();
         last.Result.ShouldNotBeNull();
         last.Result!.Passed.ShouldBeTrue();
-        last.Result.CorrectAnswers.ShouldBe(6);
+        last.Result.CorrectAnswers.ShouldBe(session.QuestionCount);
         last.Result.NewlyUnlockedLevels.ShouldContain(u => u.LevelId == l2);
 
         // Verify tree now shows L1 Passed and L2 Unlocked

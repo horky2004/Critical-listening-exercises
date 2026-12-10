@@ -52,13 +52,14 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
         var cohorts = await db.Cohorts
             .OrderByDescending(c => c.IsActive)
             .ThenBy(c => c.Name)
-            .Select(c => new AdminCohortItem(c.Id, c.Name, c.IsActive, c.Users.Count))
+            .Select(c => new AdminCohortItem(c.Id, c.Name, c.IsActive, c.Users.Count, c.GuidedProgressionEnabled))
             .ToListAsync(ct);
 
         return new CohortListResponse(cohorts);
     }
 
-    public async Task<AdminCohortItem> CreateCohortAsync(string name, bool isActive, CancellationToken ct)
+    public async Task<AdminCohortItem> CreateCohortAsync(
+        string name, bool isActive, bool guidedProgressionEnabled, CancellationToken ct)
     {
         var trimmed = ValidateName(name);
         if (await db.Cohorts.AnyAsync(c => c.Name == trimmed, ct))
@@ -75,15 +76,16 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
             Id = Guid.CreateVersion7(),
             Name = trimmed,
             IsActive = isActive,
+            GuidedProgressionEnabled = guidedProgressionEnabled,
             CreatedAt = time.GetUtcNow()
         };
         db.Cohorts.Add(cohort);
         await db.SaveChangesAsync(ct);
-        return new AdminCohortItem(cohort.Id, cohort.Name, cohort.IsActive, 0);
+        return new AdminCohortItem(cohort.Id, cohort.Name, cohort.IsActive, 0, cohort.GuidedProgressionEnabled);
     }
 
     public async Task<AdminCohortItem> UpdateCohortAsync(
-        Guid cohortId, string name, bool isActive, CancellationToken ct)
+        Guid cohortId, string name, bool isActive, bool guidedProgressionEnabled, CancellationToken ct)
     {
         var cohort = await db.Cohorts.Include(c => c.Users).FirstOrDefaultAsync(c => c.Id == cohortId, ct)
                      ?? throw new NotFoundException("Cohort nije pronaden.");
@@ -101,8 +103,10 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
         }
 
         cohort.IsActive = isActive;
+        cohort.GuidedProgressionEnabled = guidedProgressionEnabled;
         await db.SaveChangesAsync(ct);
-        return new AdminCohortItem(cohort.Id, cohort.Name, cohort.IsActive, cohort.Users.Count);
+        return new AdminCohortItem(
+            cohort.Id, cohort.Name, cohort.IsActive, cohort.Users.Count, cohort.GuidedProgressionEnabled);
     }
 
     public async Task UpdateCohortModuleAsync(

@@ -77,6 +77,12 @@ function ModuleCard({
           <p className="mt-1 text-sm text-muted">
             {strings.adminGlobal}: {module.isEnabledGlobally ? strings.adminEnabled : strings.adminDisabled}
           </p>
+          {module.slug === "compression" && (
+            <p className="mt-1.5 text-xs text-muted">{strings.adminCompressionManualNote}</p>
+          )}
+          {module.slug === "compression-match" && (
+            <p className="mt-1.5 text-xs text-muted">{strings.adminCompressionMatchCoupledNote}</p>
+          )}
         </div>
         <Button
           variant={module.isEnabledGlobally ? "danger" : "primary"}

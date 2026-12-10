@@ -24,6 +24,12 @@ export const strings = {
   unavailable: "Nije dostupno",
   unavailableGlobally: "Modul je trenutno isključen.",
   unavailableCohort: "Modul trenutno nije uključen za tvoju generaciju.",
+  unavailableCompressionMatchTeacher:
+    "Otključava se kada nastavnik uključi modul Kompresija i položiš Nivo 2 Kompresije.",
+  unlockRequirementsTitle: "Otključava se nakon:",
+  unlockedModuleTitle: "Otključan novi modul",
+  unlockedModulesTitle: "Otključani novi moduli",
+  openModule: "Otvori modul",
   sources: "Audio izvori",
   eqModuleIntro: [
     "Ekvalizacija (EQ) je postupak kojim mijenjamo količinu određenih frekvencija u zvuku.",
@@ -159,6 +165,12 @@ export const strings = {
   adminSearchStudents: "Traži ime ili e-mail",
   adminSearch: "Traži",
   adminAllCohorts: "Sve generacije",
+  adminGuidedProgression: "Vođena progresija",
+  adminFreeAccess: "Slobodan pristup",
+  adminCompressionManualNote:
+    "Ručna kontrola nastavnika (nema studentskih preduvjeta). Uključenjem se otvara i put prema modulu Parametri kompresora.",
+  adminCompressionMatchCoupledNote:
+    "Prati nastavničku dostupnost modula Kompresija. Kada je Kompresija uključena, studentima se otključava nakon položenog Nivoa 2 Kompresije.",
   adminLastLogin: "Zadnja prijava",
   adminProgress: "Napredak",
   adminAssignCohort: "Generacija",

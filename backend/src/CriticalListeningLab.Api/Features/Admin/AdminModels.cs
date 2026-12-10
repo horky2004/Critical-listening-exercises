@@ -18,11 +18,16 @@ public sealed record UpdateModuleResponse(string Slug, bool IsEnabledGlobally, i
 
 public sealed record CohortListResponse(IReadOnlyList<AdminCohortItem> Cohorts);
 
-public sealed record AdminCohortItem(Guid Id, string Name, bool IsActive, int StudentCount);
+public sealed record AdminCohortItem(
+    Guid Id,
+    string Name,
+    bool IsActive,
+    int StudentCount,
+    bool GuidedProgressionEnabled = true);
 
-public sealed record CreateCohortRequest(string Name, bool IsActive);
+public sealed record CreateCohortRequest(string Name, bool IsActive, bool GuidedProgressionEnabled = true);
 
-public sealed record UpdateCohortRequest(string Name, bool IsActive);
+public sealed record UpdateCohortRequest(string Name, bool IsActive, bool GuidedProgressionEnabled = true);
 
 public sealed record UpdateCohortModuleRequest(bool? IsEnabled);
 

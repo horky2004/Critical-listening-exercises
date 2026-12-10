@@ -13,7 +13,8 @@ public sealed record ModuleListItem(
     int SourceCount,
     int LevelCount,
     int CompletedLevelCount,
-    int TotalLevelCount);
+    int TotalLevelCount,
+    IReadOnlyList<ModulePrerequisiteStatus>? Prerequisites = null);
 
 public sealed record SourceListResponse(ModuleRef Module, IReadOnlyList<SourceListItem> Sources);
 

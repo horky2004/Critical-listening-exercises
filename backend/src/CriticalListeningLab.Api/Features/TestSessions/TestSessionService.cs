@@ -288,6 +288,10 @@ public class TestSessionService(
         var correct = session.Questions.Count(q => q.IsCorrect == true);
         var passed = ScoreRules.IsPassed(correct, session.PassThreshold);
 
+        IReadOnlyDictionary<string, ModuleAvailabilityResult>? beforeModules = passed
+            ? await access.GetAllModuleAvailabilitiesAsync(session.UserId, ct)
+            : null;
+
         session.Status = TestSessionStatus.Completed;
         session.CompletedAt = time.GetUtcNow();
         session.CorrectAnswers = correct;
@@ -296,6 +300,8 @@ public class TestSessionService(
         var progress = await progression.ApplyTestResultAsync(
             session.UserId, session.AudioSourceId, session.ExerciseLevelId, correct, ct,
             session.PassThreshold);
+
+        var unlockedModules = await NewlyUnlockedModulesAsync(session.UserId, beforeModules, ct);
 
         var unlockedIds = progress.NewlyUnlockedLevels.Select(l => l.LevelId).ToList();
         var segmentKeys = await db.ExerciseLevels.AsNoTracking()
@@ -329,7 +335,37 @@ public class TestSessionService(
             passed,
             progress.IsFirstPass,
             unlocked,
-            BuildAdaptiveSummary(session));
+            BuildAdaptiveSummary(session),
+            unlockedModules);
+    }
+
+    private async Task<IReadOnlyList<UnlockedModuleView>> NewlyUnlockedModulesAsync(
+        Guid userId,
+        IReadOnlyDictionary<string, ModuleAvailabilityResult>? beforeModules,
+        CancellationToken ct)
+    {
+        if (beforeModules is null)
+        {
+            return [];
+        }
+
+        var afterModules = await access.GetAllModuleAvailabilitiesAsync(userId, ct);
+        var newlyUnlockedSlugs = afterModules
+            .Where(kv => kv.Value.IsAvailable
+                         && (!beforeModules.TryGetValue(kv.Key, out var before) || !before.IsAvailable))
+            .Select(kv => kv.Key)
+            .ToList();
+
+        if (newlyUnlockedSlugs.Count == 0)
+        {
+            return [];
+        }
+
+        return await db.Modules.AsNoTracking()
+            .Where(m => newlyUnlockedSlugs.Contains(m.Slug))
+            .OrderBy(m => m.SortOrder)
+            .Select(m => new UnlockedModuleView(m.Slug, m.Name))
+            .ToListAsync(ct);
     }
 
     private async Task<IReadOnlyList<UnlockedLevelView>> MusicalSourceStarterUnlocksAsync(CancellationToken ct)

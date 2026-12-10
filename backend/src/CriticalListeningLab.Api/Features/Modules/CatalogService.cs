@@ -19,11 +19,15 @@ public class CatalogService(
     {
         var modules = await LoadModulesAsync(ct);
         var passed = await LoadPassedCountsAsync(userId, ct);
+        var availabilities = await access.GetAllModuleAvailabilitiesAsync(userId, ct);
         var items = new List<ModuleListItem>(modules.Count);
 
         foreach (var module in modules)
         {
-            items.Add(ToListItem(module, passed, await UnavailableReasonAsync(userId, module, ct)));
+            var availability = availabilities.TryGetValue(module.Slug, out var result)
+                ? result
+                : new ModuleAvailabilityResult(false, "NotEnabledGlobally", []);
+            items.Add(ToListItem(module, passed, availability));
         }
 
         return new ModuleListResponse(items);
@@ -33,7 +37,8 @@ public class CatalogService(
     {
         var module = await RequireModuleAsync(moduleSlug, ct);
         var passed = await LoadPassedCountsAsync(userId, ct);
-        return ToListItem(module, passed, await UnavailableReasonAsync(userId, module, ct));
+        var availability = await access.GetModuleAvailabilityAsync(userId, module.Slug, ct);
+        return ToListItem(module, passed, availability);
     }
 
     public async Task<SourceListResponse> ListSourcesAsync(Guid userId, string moduleSlug, CancellationToken ct)
@@ -323,23 +328,8 @@ public class CatalogService(
             .ToDictionary(g => g.Key, g => g.Count());
     }
 
-    private async Task<string?> UnavailableReasonAsync(Guid userId, Module module, CancellationToken ct)
-    {
-        if (await access.IsModuleAvailableAsync(userId, module.Slug, ct))
-        {
-            return null;
-        }
-
-        if (!module.IsEnabledGlobally)
-        {
-            return "NotEnabledGlobally";
-        }
-
-        return "NotEnabledForCohort";
-    }
-
     private static ModuleListItem ToListItem(
-        Module module, IReadOnlyDictionary<Guid, int> passed, string? unavailableReason)
+        Module module, IReadOnlyDictionary<Guid, int> passed, ModuleAvailabilityResult availability)
     {
         var sources = module.AudioSources.Where(s => s.IsEnabled).ToList();
         var levelCount = ClassicLevelCount(module);
@@ -349,12 +339,13 @@ public class CatalogService(
             module.Slug,
             module.Name,
             module.Description,
-            unavailableReason is null,
-            unavailableReason,
+            availability.IsAvailable,
+            availability.UnavailableReason,
             sources.Count,
             levelCount,
             completed,
-            levelCount * sources.Count);
+            levelCount * sources.Count,
+            availability.Prerequisites);
     }
 
     private static PracticeResponse EqPractice(

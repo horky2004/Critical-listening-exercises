@@ -26,14 +26,16 @@ public class AdminController(IAdminService admin) : ControllerBase
     public async Task<ActionResult<AdminCohortItem>> CreateCohort(
         CreateCohortRequest request, CancellationToken ct)
     {
-        var created = await admin.CreateCohortAsync(request.Name, request.IsActive, ct);
+        var created = await admin.CreateCohortAsync(
+            request.Name, request.IsActive, request.GuidedProgressionEnabled, ct);
         return Created($"/api/admin/cohorts/{created.Id}", created);
     }
 
     [HttpPut("cohorts/{cohortId:guid}")]
     public Task<AdminCohortItem> UpdateCohort(
         Guid cohortId, UpdateCohortRequest request, CancellationToken ct) =>
-        admin.UpdateCohortAsync(cohortId, request.Name, request.IsActive, ct);
+        admin.UpdateCohortAsync(
+            cohortId, request.Name, request.IsActive, request.GuidedProgressionEnabled, ct);
 
     [HttpPut("cohorts/{cohortId:guid}/modules/{moduleSlug}")]
     public async Task<IActionResult> UpdateCohortModule(

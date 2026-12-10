@@ -13,6 +13,12 @@ public class Cohort
     /// </summary>
     public bool IsActive { get; set; }
 
+    /// <summary>
+    /// Ako je true, studenti ove generacije otključavaju module vođenom progresijom.
+    /// Ako je false, svi moduli koje je nastavnik uključio dostupni su odmah.
+    /// </summary>
+    public bool GuidedProgressionEnabled { get; set; } = true;
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public ICollection<User> Users { get; set; } = [];

@@ -61,16 +61,21 @@ public static class CatalogSeeder
 
     public static async Task EnsureAsync(AppDbContext db, CancellationToken ct = default)
     {
-        Upsert(db.Cohorts, new Cohort
+        var cohortId = SeedIds.Cohort(CohortName);
+        if (db.Cohorts.Find(cohortId) is null)
         {
-            Id = SeedIds.Cohort(CohortName),
-            Name = CohortName,
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UnixEpoch
-        });
+            db.Cohorts.Add(new Cohort
+            {
+                Id = cohortId,
+                Name = CohortName,
+                IsActive = true,
+                GuidedProgressionEnabled = true,
+                CreatedAt = DateTimeOffset.UnixEpoch
+            });
+        }
 
         UpsertModule(db, "eq", "Ekvalizacija", "Vježbe prepoznavanja frekvencijskih promjena", 1);
-        UpsertModule(db, "compression", "Kompresija", "Vježbe prepoznavanja dinamičke obrade", 2);
+        UpsertModule(db, "compression", "Kompresija", "Vježbe prepoznavanja dinamičke obrade", 8);
 
         SeedEq(db);
         SeedCompression(db);
@@ -251,7 +256,7 @@ public static class CatalogSeeder
     {
         // EX01 & EX02: EQ Boost / Cut Frequency
         UpsertModule(db, "eq-frequency", "EQ Frekvencija",
-            "Prepoznavanje ciljne frekvencije boost ili cut filtra na logaritamskoj skali", 3);
+            "Prepoznavanje ciljne frekvencije boost ili cut filtra na logaritamskoj skali", 5);
         SeedSource(db, "eq-frequency", MixedSourceSlug, "Nasumični izvori", 1);
 
         // Zajednicki WAV audio bazen za prosirene vjezbe (dekodira se nativno u C# bez vanjskih ovisnosti)
@@ -310,7 +315,7 @@ public static class CatalogSeeder
 
         // EX03: Stereo Panorama
         UpsertModule(db, "stereo-pan", "Stereo panorama",
-            "Određivanje pozicije zvuka u stereo polju od -100 do +100", 4);
+            "Određivanje pozicije zvuka u stereo polju od -100 do +100", 3);
         SeedSource(db, "stereo-pan", MixedSourceSlug, "Nasumični izvori", 1);
         var panSeg = SeedSegment(db, "stereo-pan", "pan", "Stereo pozicioniranje", 1);
 
@@ -337,7 +342,7 @@ public static class CatalogSeeder
 
         // EX04: Gain Difference
         UpsertModule(db, "gain-difference", "Promjena glasnoće",
-            "Procjena razlike u glasnoći procesiranog i izvornog zvuka u dB", 5);
+            "Procjena razlike u glasnoći procesiranog i izvornog zvuka u dB", 2);
         SeedSource(db, "gain-difference", MixedSourceSlug, "Nasumični izvori", 1);
         var gainSeg = SeedSegment(db, "gain-difference", "gain", "Detekcija razlike u dB", 1);
 
@@ -364,7 +369,7 @@ public static class CatalogSeeder
 
         // EX05: EQ Match
         UpsertModule(db, "eq-match", "EQ Match",
-            "Rekonstrukcija ciljne EQ obrade pomoću parametarskih filtara", 6);
+            "Rekonstrukcija ciljne EQ obrade pomoću parametarskih filtara", 7);
         SeedSource(db, "eq-match", MixedSourceSlug, "Nasumični izvori", 1);
         var eqMatchSeg = SeedSegment(db, "eq-match", "match", "Rekonstrukcija EQ krivulje", 1);
 
@@ -401,7 +406,7 @@ public static class CatalogSeeder
 
         // EX06: Delay Time Identification
         UpsertModule(db, "delay-time", "Vrijeme kašnjenja",
-            "Prepoznavanje vremena kašnjenja (delay) između dvije ponuđene opcije", 7);
+            "Prepoznavanje vremena kašnjenja (delay) između dvije ponuđene opcije", 6);
         SeedSource(db, "delay-time", MixedSourceSlug, "Nasumični izvori", 1);
         var delaySeg = SeedSegment(db, "delay-time", "delay", "Prepoznavanje delay vremena", 1);
 
@@ -427,8 +432,8 @@ public static class CatalogSeeder
         Require(db, "delay-time", "delay", 4, "delay-time", "delay", 3);
 
         // EX07: Rekonstrukcija parametara kompresora
-        UpsertModule(db, "compression-match", "Parametari kompresora",
-            "Rekonstrukcija parametara kompresora (ratio, attack, release) uz A/B usporedbu", 8);
+        UpsertModule(db, "compression-match", "Parametri kompresora",
+            "Rekonstrukcija parametara kompresora (ratio, attack, release) uz A/B usporedbu", 9);
         SeedSource(db, "compression-match", MixedSourceSlug, "Nasumični izvori", 1);
         SeedPoolAsset(db, "compression-match", MixedSourceSlug, "drums",
             $"{CompressionMatchGenerator.PoolPrefix}drums.wav", 9746, AudioCategory.Drums,
@@ -478,7 +483,7 @@ public static class CatalogSeeder
 
         // EX08: Rough Mix Memory
         UpsertModule(db, "rough-mix", "Grubi miks",
-            "Rekonstrukcija balansa 4 trake (bubnjevi, gitare, bas, vokal) po sjećanju", 9);
+            "Rekonstrukcija balansa 4 trake (bubnjevi, gitare, bas, vokal) po sjećanju", 10);
         SeedSource(db, "rough-mix", MixedSourceSlug, "Multitrack sesije", 1);
 
         foreach (var role in RoughMixStemRoles.Ordered)
@@ -508,7 +513,7 @@ public static class CatalogSeeder
 
         // EX09: Promjenjiva ekvalizacija (adaptivni EQ na ruzicastom sumu)
         UpsertModule(db, "adaptive-eq", "Promjenjiva ekvalizacija",
-            "Prilagodljiva EQ vježba na ružičastom šumu — težina (dB) se dinamički prilagođava tvom uhu", 10);
+            "Prilagodljiva EQ vježba na ružičastom šumu — težina (dB) se dinamički prilagođava tvom uhu", 4);
         SeedSource(db, "adaptive-eq", MixedSourceSlug, "Ružičasti šum", 1);
         SeedAsset(db, "adaptive-eq", MixedSourceSlug, "full", "eq/pink-noise.flac", "audio/flac", 9746);
 
@@ -532,15 +537,26 @@ public static class CatalogSeeder
 
     private static void UpsertModule(AppDbContext db, string slug, string name, string description, int sort)
     {
-        Upsert(db.Modules, new Module
+        var id = SeedIds.Module(slug);
+        var existing = db.Modules.Find(id);
+        if (existing is null)
         {
-            Id = SeedIds.Module(slug),
-            Slug = slug,
-            Name = name,
-            Description = description,
-            SortOrder = sort,
-            IsEnabledGlobally = true
-        });
+            db.Modules.Add(new Module
+            {
+                Id = id,
+                Slug = slug,
+                Name = name,
+                Description = description,
+                SortOrder = sort,
+                IsEnabledGlobally = true
+            });
+            return;
+        }
+
+        existing.Slug = slug;
+        existing.Name = name;
+        existing.Description = description;
+        existing.SortOrder = sort;
     }
 
     private static void SeedSource(AppDbContext db, string module, string slug, string name, int sort)

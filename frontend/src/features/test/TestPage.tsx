@@ -308,6 +308,27 @@ function ResultBlock({
           </div>
         </div>
       )}
+      {result.passed && (result.newlyUnlockedModules?.length ?? 0) > 0 && (
+        <div className="space-y-2 rounded-2xl border border-accent/40 bg-accent/5 p-5">
+          <h2 className="text-sm font-semibold text-accent">
+            {(result.newlyUnlockedModules?.length ?? 0) === 1
+              ? strings.unlockedModuleTitle
+              : strings.unlockedModulesTitle}
+          </h2>
+          <div className="space-y-2">
+            {result.newlyUnlockedModules?.map((mod) => (
+              <Link
+                key={mod.slug}
+                to={`/modules/${mod.slug}`}
+                className="flex items-center justify-between gap-3 rounded-xl border border-accent/30 bg-panel px-4 py-3 transition hover:border-accent hover:shadow-[var(--lift-row)]"
+              >
+                <span className="text-sm font-semibold tracking-tight">{mod.name}</span>
+                <span className="text-xs font-semibold text-accent">{strings.openModule} →</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {result.passed && unlocked.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-muted">{strings.unlocked}</h2>

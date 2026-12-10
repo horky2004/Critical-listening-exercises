@@ -8,6 +8,7 @@ using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Questions;
 using CriticalListeningLab.Api.Features.Admin;
 using CriticalListeningLab.Api.Features.TestSessions;
+using CriticalListeningLab.Tests.Support;
 
 namespace CriticalListeningLab.Tests.Api;
 
@@ -58,6 +59,7 @@ public class PhaseI_QaAndSecurityTests
 
         (await owner.GetAsync("/api/me")).EnsureSuccessStatusCode();
         (await otherUser.GetAsync("/api/me")).EnsureSuccessStatusCode();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var levelId = SeedIds.Level("rough-mix", "mix", 1);
         var createRes = await owner.PostAsJsonAsync(
@@ -84,6 +86,7 @@ public class PhaseI_QaAndSecurityTests
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var levelId = SeedIds.Level("compression-match", "comp-match", 1);
         var start1 = await client.PostAsJsonAsync(
@@ -160,6 +163,7 @@ public class PhaseI_QaAndSecurityTests
         adminClient.DefaultRequestHeaders.Add(DevAuthenticationHandler.RoleOverrideHeader, nameof(UserRole.Admin));
 
         (await studentClient.GetAsync("/api/me")).EnsureSuccessStatusCode();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         (await adminClient.PutAsJsonAsync("/api/admin/modules/eq-match", new UpdateModuleRequest(false)))
             .StatusCode.ShouldBe(HttpStatusCode.OK);

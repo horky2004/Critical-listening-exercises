@@ -56,4 +56,17 @@ public static class ProgressFixtures
         var progression = scope.ServiceProvider.GetRequiredService<IProgressionService>();
         await CompleteIntroAAsync(progression, user.Id, SeedIds.Source("eq", sourceSlug));
     }
+
+    public static async Task DisableGuidedProgressionAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cohorts = await db.Cohorts.ToListAsync();
+        foreach (var cohort in cohorts)
+        {
+            cohort.GuidedProgressionEnabled = false;
+        }
+
+        await db.SaveChangesAsync();
+    }
 }

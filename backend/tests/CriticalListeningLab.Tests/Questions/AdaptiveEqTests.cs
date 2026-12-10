@@ -7,6 +7,7 @@ using CriticalListeningLab.Api.Domain.Questions;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.TestSessions;
 using CriticalListeningLab.Tests.Api;
+using CriticalListeningLab.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -132,6 +133,7 @@ public class AdaptiveEqTests
     {
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
+        await ProgressFixtures.DisableGuidedProgressionAsync(factory.Services);
 
         var levelId = SeedIds.Level("adaptive-eq", segmentKey, 1);
 

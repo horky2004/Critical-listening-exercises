@@ -8,9 +8,11 @@ public interface IAdminService
 
     Task<CohortListResponse> ListCohortsAsync(CancellationToken ct);
 
-    Task<AdminCohortItem> CreateCohortAsync(string name, bool isActive, CancellationToken ct);
+    Task<AdminCohortItem> CreateCohortAsync(
+        string name, bool isActive, bool guidedProgressionEnabled, CancellationToken ct);
 
-    Task<AdminCohortItem> UpdateCohortAsync(Guid cohortId, string name, bool isActive, CancellationToken ct);
+    Task<AdminCohortItem> UpdateCohortAsync(
+        Guid cohortId, string name, bool isActive, bool guidedProgressionEnabled, CancellationToken ct);
 
     Task UpdateCohortModuleAsync(Guid cohortId, string moduleSlug, bool? isEnabled, CancellationToken ct);
 

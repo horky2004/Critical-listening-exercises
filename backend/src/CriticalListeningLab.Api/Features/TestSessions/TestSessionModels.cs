@@ -61,7 +61,10 @@ public sealed record SessionResultView(
     bool Passed,
     bool IsFirstPass,
     IReadOnlyList<UnlockedLevelView> NewlyUnlockedLevels,
-    AdaptiveEqSummary? AdaptiveEq = null);
+    AdaptiveEqSummary? AdaptiveEq = null,
+    IReadOnlyList<UnlockedModuleView>? NewlyUnlockedModules = null);
+
+public sealed record UnlockedModuleView(string Slug, string Name);
 
 public sealed record UnlockedLevelView(
     Guid LevelId,

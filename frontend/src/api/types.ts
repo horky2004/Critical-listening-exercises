@@ -28,6 +28,11 @@ export type MeResponse = {
   cohort: { id: string; name: string } | null;
 };
 
+export type ModulePrerequisiteStatus = {
+  label: string;
+  isMet: boolean;
+};
+
 export type ModuleListItem = {
   slug: string;
   name: string;
@@ -38,6 +43,7 @@ export type ModuleListItem = {
   levelCount: number;
   completedLevelCount: number;
   totalLevelCount: number;
+  prerequisites?: ModulePrerequisiteStatus[] | null;
 };
 
 export type SourceListItem = {
@@ -132,6 +138,10 @@ export type SessionResultView = {
     sourceName: string;
   }[];
   adaptiveEq?: AdaptiveEqSummary | null;
+  newlyUnlockedModules?: {
+    slug: string;
+    name: string;
+  }[] | null;
 };
 
 export type SessionView = {
@@ -245,6 +255,7 @@ export type AdminCohortItem = {
   name: string;
   isActive: boolean;
   studentCount: number;
+  guidedProgressionEnabled: boolean;
 };
 
 export type AdminStudentItem = {
