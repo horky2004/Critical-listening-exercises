@@ -147,6 +147,8 @@ export function SourcePage() {
 
   const isStudent = me.data?.role === "Student";
   const optedIn = leaderboard.data?.currentUserOptedIn ?? me.data?.showOnLeaderboard ?? true;
+  const isSingleColumnTree = !isAdaptiveEq && tree.data?.segments.length === 1;
+  const showSubtitle = !isMixedPool || isAdaptiveEq;
 
   return (
     <Shell>
@@ -159,11 +161,19 @@ export function SourcePage() {
       <QueryState isPending={tree.isPending} error={tree.error} onRetry={() => void tree.refetch()}>
         {tree.data && (
           <>
-            <div className="mt-4 mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div
+              className={`mt-4 mb-8 flex gap-4 ${
+                isSingleColumnTree
+                  ? "mx-auto max-w-xl flex-col items-center text-center"
+                  : "flex-wrap items-end justify-between"
+              }`}
+            >
               <div>
-                <p className="text-sm font-medium text-accent">
-                  {isAdaptiveEq ? tree.data.source.name : tree.data.module.name}
-                </p>
+                {showSubtitle && (
+                  <p className="text-sm font-medium text-accent">
+                    {isAdaptiveEq ? tree.data.source.name : tree.data.module.name}
+                  </p>
+                )}
                 <h1 className="text-3xl font-semibold tracking-tight">
                   {isMixedPool ? tree.data.module.name : tree.data.source.name}
                 </h1>

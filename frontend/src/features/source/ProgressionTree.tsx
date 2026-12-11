@@ -31,8 +31,10 @@ export function ProgressionTree({
   moduleSlug: string;
   sourceSlug: string;
 }) {
+  const columns = Math.max(tree.segments.length, 1);
+  const isSingleColumn = columns === 1;
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1200);
+  const [width, setWidth] = useState(isSingleColumn ? 576 : 1200);
 
   useEffect(() => {
     const el = box.current;
@@ -46,7 +48,6 @@ export function ProgressionTree({
     return () => observer.disconnect();
   }, []);
 
-  const columns = Math.max(tree.segments.length, 1);
   const minColW = columns >= 3 ? 280 : 240;
   const totalW = Math.max(width, columns * minColW);
   const colW = totalW / columns;
@@ -80,7 +81,7 @@ export function ProgressionTree({
   );
 
   return (
-    <div ref={box} className="w-full overflow-x-auto">
+    <div ref={box} className={`w-full overflow-x-auto ${isSingleColumn ? "mx-auto max-w-xl" : ""}`}>
       <div className="relative" style={{ width: totalW, height: height + 56 }}>
         <div className="mb-3 grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {tree.segments.map((segment) => (
