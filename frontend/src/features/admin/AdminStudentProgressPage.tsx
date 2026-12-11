@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useAdminCohorts, useAdminStudentProgress, useUpdateStudent } from "../../api/hooks";
 import { Card } from "../../components/Card";
+import { CourseScoreCard } from "../../components/CourseScoreCard";
 import { QueryState } from "../../components/QueryState";
 import { StatusIcon, statusLabel } from "../../components/StatusIcon";
 import { strings } from "../../lib/strings";
@@ -48,6 +49,9 @@ export function AdminStudentProgressPage() {
               </label>
             </div>
             {update.error && <p className="mb-4 text-sm text-bad">{update.error.message}</p>}
+            {progress.data.score && (
+              <CourseScoreCard score={progress.data.score} defaultExpanded className="mb-8" />
+            )}
             <div className="space-y-6">
               {progress.data.modules.map((module) => (
                 <section key={module.slug}>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useModules } from "../../api/hooks";
+import { useModules, useMyScore } from "../../api/hooks";
 import { Card } from "../../components/Card";
+import { CourseScoreCard } from "../../components/CourseScoreCard";
 import { ProgressBar } from "../../components/ProgressBar";
 import { QueryState } from "../../components/QueryState";
 import { Shell } from "../../components/Shell";
@@ -9,6 +10,7 @@ import { strings } from "../../lib/strings";
 
 export function DashboardPage() {
   const modules = useModules();
+  const score = useMyScore();
   const [expandedPrereqs, setExpandedPrereqs] = useState<Record<string, boolean>>({});
 
   return (
@@ -22,7 +24,8 @@ export function DashboardPage() {
           <p className="mt-3 text-sm leading-7 text-muted">{strings.homeIntroHowLead}</p>
           <p className="mt-3 text-sm leading-7 text-muted">{strings.homeIntroHowBody}</p>
         </aside>
-        <section>
+        <section className="space-y-5">
+          {score.data && <CourseScoreCard score={score.data} defaultExpanded={false} />}
           <QueryState isPending={modules.isPending} error={modules.error} onRetry={() => void modules.refetch()}>
             <div className="grid gap-5 sm:grid-cols-2">
               {modules.data?.map((module) => {

@@ -6,6 +6,7 @@ import type {
   AdminCohortItem,
   AdminModuleItem,
   AdminStudentRef,
+  CourseScoreSummary,
   MeResponse,
   ModuleListItem,
   IntroResponse,
@@ -21,6 +22,7 @@ import type {
 
 export const queryKeys = {
   me: ["me"] as const,
+  myScore: ["me", "score"] as const,
   modules: ["modules"] as const,
   sources: (moduleSlug: string) => ["sources", moduleSlug] as const,
   tree: (moduleSlug: string, sourceSlug: string) => ["tree", moduleSlug, sourceSlug] as const,
@@ -40,6 +42,13 @@ export function useMe() {
   return useQuery({
     queryKey: queryKeys.me,
     queryFn: () => api.get<MeResponse>("/api/me")
+  });
+}
+
+export function useMyScore() {
+  return useQuery({
+    queryKey: queryKeys.myScore,
+    queryFn: () => api.get<CourseScoreSummary>("/api/me/score")
   });
 }
 
@@ -141,6 +150,7 @@ export function invalidateProgress(queryClient: ReturnType<typeof useQueryClient
   void queryClient.invalidateQueries({ queryKey: queryKeys.intro(moduleSlug, sourceSlug) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.sources(moduleSlug) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.modules });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.myScore });
 }
 
 export function useAdminModules() {

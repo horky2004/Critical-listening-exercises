@@ -54,6 +54,16 @@ public class AdminController(IAdminService admin) : ControllerBase
         CancellationToken ct = default) =>
         admin.ListStudentsAsync(cohortId, search, page, pageSize, ct);
 
+    [HttpGet("students/export")]
+    public async Task<IActionResult> ExportStudentsCsv(
+        [FromQuery] Guid? cohortId,
+        [FromQuery] string? search,
+        CancellationToken ct = default)
+    {
+        var csv = await admin.ExportStudentsCsvAsync(cohortId, search, ct);
+        return File(csv, "text/csv; charset=utf-8", "bodovi-studenti.csv");
+    }
+
     [HttpGet("students/{userId:guid}/progress")]
     public Task<StudentProgressResponse> StudentProgress(Guid userId, CancellationToken ct) =>
         admin.GetStudentProgressAsync(userId, ct);

@@ -258,6 +258,23 @@ export type AdminCohortItem = {
   guidedProgressionEnabled: boolean;
 };
 
+export type CourseScoreCriterion = {
+  key: string;
+  group: string;
+  title: string;
+  description: string;
+  earnedPoints: number;
+  maxPoints: number;
+  isCompleted: boolean;
+  progressHint?: string | null;
+};
+
+export type CourseScoreSummary = {
+  earnedPoints: number;
+  maxPoints: number;
+  criteria: CourseScoreCriterion[];
+};
+
 export type AdminStudentItem = {
   userId: string;
   email: string;
@@ -267,6 +284,8 @@ export type AdminStudentItem = {
   lastLoginAt: string | null;
   completedLevelCount: number;
   totalLevelCount: number;
+  earnedPoints: number;
+  maxPoints: number;
 };
 
 export type StudentListResponse = {
@@ -299,4 +318,5 @@ export type StudentModuleProgress = {
 export type StudentProgressResponse = {
   student: AdminStudentRef;
   modules: StudentModuleProgress[];
+  score?: CourseScoreSummary | null;
 };

@@ -1,4 +1,5 @@
 using CriticalListeningLab.Api.Features.Modules;
+using CriticalListeningLab.Api.Features.Scoring;
 
 namespace CriticalListeningLab.Api.Features.Admin;
 
@@ -45,11 +46,14 @@ public sealed record AdminStudentItem(
     string? CohortName,
     DateTimeOffset? LastLoginAt,
     int CompletedLevelCount,
-    int TotalLevelCount);
+    int TotalLevelCount,
+    double EarnedPoints = 0,
+    double MaxPoints = CourseScoringRules.MaxPoints);
 
 public sealed record StudentProgressResponse(
     AdminStudentRef Student,
-    IReadOnlyList<StudentModuleProgress> Modules);
+    IReadOnlyList<StudentModuleProgress> Modules,
+    CourseScoreSummary? Score = null);
 
 public sealed record AdminStudentRef(Guid UserId, string Email, string DisplayName, Guid? CohortId, string? CohortName);
 

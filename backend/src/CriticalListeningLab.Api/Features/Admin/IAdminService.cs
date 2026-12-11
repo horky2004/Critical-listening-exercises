@@ -19,6 +19,8 @@ public interface IAdminService
     Task<StudentListResponse> ListStudentsAsync(
         Guid? cohortId, string? search, int page, int pageSize, CancellationToken ct);
 
+    Task<byte[]> ExportStudentsCsvAsync(Guid? cohortId, string? search, CancellationToken ct);
+
     Task<StudentProgressResponse> GetStudentProgressAsync(Guid userId, CancellationToken ct);
 
     Task<AdminStudentRef> UpdateStudentAsync(Guid userId, Guid? cohortId, CancellationToken ct);

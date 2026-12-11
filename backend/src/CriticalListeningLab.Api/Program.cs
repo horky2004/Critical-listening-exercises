@@ -10,6 +10,7 @@ using CriticalListeningLab.Api.Features.Audio;
 using CriticalListeningLab.Api.Features.Errors;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.Progress;
+using CriticalListeningLab.Api.Features.Scoring;
 using CriticalListeningLab.Api.Features.TestSessions;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,7 @@ builder.Services.AddSingleton<IAnswerEvaluator, AdaptiveEqEvaluator>();
 builder.Services.AddSingleton<AnswerEvaluatorResolver>();
 builder.Services.AddScoped<ITestSessionService, TestSessionService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<ICourseScoringService, CourseScoringService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 
 builder.Services.Configure<AudioStorageOptions>(builder.Configuration.GetSection(AudioStorageOptions.SectionName));

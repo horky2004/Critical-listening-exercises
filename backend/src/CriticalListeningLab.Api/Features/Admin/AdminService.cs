@@ -1,14 +1,21 @@
+using System.Globalization;
+using System.Text;
 using CriticalListeningLab.Api.Data;
 using CriticalListeningLab.Api.Domain;
 using CriticalListeningLab.Api.Domain.Entities;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.Progress;
+using CriticalListeningLab.Api.Features.Scoring;
 using CriticalListeningLab.Api.Features.TestSessions;
 using Microsoft.EntityFrameworkCore;
 
 namespace CriticalListeningLab.Api.Features.Admin;
 
-public class AdminService(AppDbContext db, IProgressionService progression, TimeProvider time) : IAdminService
+public class AdminService(
+    AppDbContext db,
+    IProgressionService progression,
+    ICourseScoringService scoring,
+    TimeProvider time) : IAdminService
 {
     public async Task<AdminModuleListResponse> ListModulesAsync(CancellationToken ct)
     {
@@ -195,12 +202,116 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
             })
             .ToListAsync(ct);
 
+        var scores = await scoring.GetStudentScoresAsync(students.Select(s => s.Id).ToList(), ct);
+
         return new StudentListResponse(
             page,
             pageSize,
             totalCount,
-            students.Select(s => new AdminStudentItem(
-                s.Id, s.Email, s.DisplayName, s.CohortId, s.CohortName, s.LastLoginAt, s.Completed, totalLevels)).ToList());
+            students.Select(s =>
+            {
+                var score = scores[s.Id];
+                return new AdminStudentItem(
+                    s.Id,
+                    s.Email,
+                    s.DisplayName,
+                    s.CohortId,
+                    s.CohortName,
+                    s.LastLoginAt,
+                    s.Completed,
+                    totalLevels,
+                    score.EarnedPoints,
+                    score.MaxPoints);
+            }).ToList());
+    }
+
+    public async Task<byte[]> ExportStudentsCsvAsync(Guid? cohortId, string? search, CancellationToken ct)
+    {
+        var totalLevels = await TotalAssignableLevelsAsync(ct);
+
+        var query = db.Users.AsNoTracking()
+            .Where(u => u.Role == UserRole.Student);
+
+        if (cohortId is not null)
+        {
+            query = query.Where(u => u.CohortId == cohortId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(u => u.Email.Contains(term) || u.DisplayName.ToLower().Contains(term));
+        }
+
+        var students = await query
+            .OrderBy(u => u.DisplayName)
+            .ThenBy(u => u.Email)
+            .Select(u => new
+            {
+                u.Id,
+                u.Email,
+                u.DisplayName,
+                CohortName = u.Cohort == null ? "" : u.Cohort.Name,
+                Completed = u.Progress.Count(p => p.IsPassed)
+            })
+            .ToListAsync(ct);
+
+        var scores = await scoring.GetStudentScoresAsync(students.Select(s => s.Id).ToList(), ct);
+        var templateCriteria = CourseScoringRules.Evaluate(new HashSet<(Guid, Guid)>(), 0).Criteria;
+
+        var sb = new StringBuilder();
+        var header = new List<string>
+        {
+            "Ime i prezime",
+            "E-mail",
+            "Generacija",
+            "Osvojeni bodovi",
+            "Maksimalno bodova",
+            "Položene razine",
+            "Ukupno razina"
+        };
+        header.AddRange(templateCriteria.Select(c => c.Title));
+        sb.AppendLine(string.Join(';', header.Select(EscapeCsv)));
+
+        foreach (var student in students)
+        {
+            var score = scores[student.Id];
+            var row = new List<string>
+            {
+                student.DisplayName,
+                student.Email,
+                student.CohortName,
+                FormatCsvPoints(score.EarnedPoints),
+                FormatCsvPoints(score.MaxPoints),
+                student.Completed.ToString(CultureInfo.InvariantCulture),
+                totalLevels.ToString(CultureInfo.InvariantCulture)
+            };
+            row.AddRange(score.Criteria.Select(c => FormatCsvPoints(c.EarnedPoints)));
+            sb.AppendLine(string.Join(';', row.Select(EscapeCsv)));
+        }
+
+        var utf8Bom = Encoding.UTF8.GetPreamble();
+        var body = Encoding.UTF8.GetBytes(sb.ToString());
+        var bytes = new byte[utf8Bom.Length + body.Length];
+        Buffer.BlockCopy(utf8Bom, 0, bytes, 0, utf8Bom.Length);
+        Buffer.BlockCopy(body, 0, bytes, utf8Bom.Length, body.Length);
+        return bytes;
+    }
+
+    private static string FormatCsvPoints(double value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+
+    private static string EscapeCsv(string value)
+    {
+        var safe = value.Length > 0 && value[0] is '=' or '+' or '-' or '@'
+            ? "'" + value
+            : value;
+        if (safe.Contains(';') || safe.Contains('"') || safe.Contains('\n') || safe.Contains('\r'))
+        {
+            return $"\"{safe.Replace("\"", "\"\"")}\"";
+        }
+
+        return safe;
     }
 
     public async Task<StudentProgressResponse> GetStudentProgressAsync(Guid userId, CancellationToken ct)
@@ -246,9 +357,12 @@ public class AdminService(AppDbContext db, IProgressionService progression, Time
             result.Add(new StudentModuleProgress(module.Slug, module.Name, sources));
         }
 
+        var score = await scoring.GetStudentScoreAsync(userId, ct);
+
         return new StudentProgressResponse(
             new AdminStudentRef(student.Id, student.Email, student.DisplayName, student.CohortId, student.Cohort?.Name),
-            result);
+            result,
+            score);
     }
 
     public async Task<AdminStudentRef> UpdateStudentAsync(Guid userId, Guid? cohortId, CancellationToken ct)

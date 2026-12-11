@@ -1,5 +1,6 @@
 using CriticalListeningLab.Api.Auth;
 using CriticalListeningLab.Api.Data;
+using CriticalListeningLab.Api.Features.Scoring;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace CriticalListeningLab.Api.Features.Me;
 [ApiController]
 [Route("api/me")]
 [Authorize(AuthPolicies.RequireStudent)]
-public class MeController(AppDbContext db, ICurrentUser currentUser) : ControllerBase
+public class MeController(AppDbContext db, ICurrentUser currentUser, ICourseScoringService scoring) : ControllerBase
 {
     /// <summary>
     /// Profil prijavljenog korisnika. Ujedno dokazuje da je JIT provisioning
@@ -32,6 +33,10 @@ public class MeController(AppDbContext db, ICurrentUser currentUser) : Controlle
         // obrisan izmedu transformacije i ovog upita.
         return user is null ? NotFound() : Ok(user);
     }
+
+    [HttpGet("score")]
+    public Task<CourseScoreSummary> Score(CancellationToken ct) =>
+        scoring.GetStudentScoreAsync(currentUser.Id, ct);
 }
 
 public record MeResponse(
