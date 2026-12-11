@@ -83,7 +83,7 @@ public static class CourseScoringRules
             new(
                 "eq-boost-12",
                 "1. Osnove ekvalizacije",
-                "Ekvalizacija: Boost +12 dB (Ružičasti šum)",
+                "Osnovna ekvalizacija: Boost +12 dB (Ružičasti šum)",
                 "Položen uvod i Boost +12 dB (svih 7 frekvencija) na ružičastom šumu.",
                 hasBoostL2 ? 1.0 : 0.0,
                 1.0,
@@ -91,7 +91,7 @@ public static class CourseScoringRules
             new(
                 "eq-boost-9",
                 "1. Osnove ekvalizacije",
-                "Ekvalizacija: Boost +9 dB (Ružičasti šum)",
+                "Osnovna ekvalizacija: Boost +9 dB (Ružičasti šum)",
                 "Položen Boost +9 dB na ružičastom šumu (otključava Fazu 1).",
                 hasBoostL3 ? 1.0 : 0.0,
                 1.0,
@@ -99,7 +99,7 @@ public static class CourseScoringRules
             new(
                 "eq-cut-and-music",
                 "2. Širina osnovnih vještina",
-                "EQ Cut -12 dB i glazbeni izvor",
+                "Osnovna ekvalizacija: Cut -12 dB i glazbeni izvor",
                 "Položen Cut -12 dB i barem 1 klasična razina na glazbenom EQ izvoru.",
                 eqCutAndMusicMet == 2 ? 1.0 : 0.0,
                 1.0,
@@ -116,8 +116,8 @@ public static class CourseScoringRules
             new(
                 "active-eq-and-gain",
                 "3. Aktivni EQ, glasnoća i kašnjenje",
-                "EQ Frekvencija i Promjena glasnoće",
-                "Položeni EQ Frekvencija (Boost ±0.70 okt. i Cut ±1.00 okt.) te Promjena glasnoće L1 (±2.5 dB).",
+                "Prepoznavanje točne frekvencije i Promjena glasnoće",
+                "Položeni Prepoznavanje točne frekvencije (Boost ±0.70 okt. i Cut ±1.00 okt.) te Promjena glasnoće L1 (±2.5 dB).",
                 activeEqAndGainMet == 3 ? 1.0 : 0.0,
                 1.0,
                 activeEqAndGainMet == 3,
@@ -151,7 +151,7 @@ public static class CourseScoringRules
                 "rough-mix-l1",
                 "5. Završna sinteza",
                 "Grubi miks: Nivo 1",
-                "Položen Grubi miks Nivo 1 (podrazumijeva položene Promjena glasnoće L2 i EQ Match L1).",
+                "Položen Grubi miks Nivo 1 (podrazumijeva položene Promjena glasnoće L2 i Usklađivanje EQ krivulje L1).",
                 hasRoughMixL1 ? 1.0 : 0.0,
                 1.0,
                 hasRoughMixL1),

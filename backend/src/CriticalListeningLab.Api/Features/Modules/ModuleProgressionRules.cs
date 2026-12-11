@@ -60,19 +60,19 @@ public static class ModuleProgressionRules
             // Faza 0 i ručno kontrolirani modul kompresije nemaju studentske preduvjete.
             "eq" or "compression" => [],
 
-            // Faza 1: Ekvalizacija na ružičastom šumu (Boost +12 dB svih 7 frekvencija i Boost +9 dB).
+            // Faza 1: Osnovna ekvalizacija na ružičastom šumu (Boost +12 dB svih 7 frekvencija i Boost +9 dB).
             "gain-difference" or "stereo-pan" or "adaptive-eq" =>
             [
-                new("Ekvalizacija: Boost +12 dB (Ružičasti šum)", passed.Contains((PinkNoiseSourceId, EqBoostL2Id))),
-                new("Ekvalizacija: Boost +9 dB (Ružičasti šum)", passed.Contains((PinkNoiseSourceId, EqBoostL3Id)))
+                new("Osnovna ekvalizacija: Boost +12 dB (Ružičasti šum)", passed.Contains((PinkNoiseSourceId, EqBoostL2Id))),
+                new("Osnovna ekvalizacija: Boost +9 dB (Ružičasti šum)", passed.Contains((PinkNoiseSourceId, EqBoostL3Id)))
             ],
 
-            // Faza 2: EQ Frekvencija i Vrijeme kašnjenja.
+            // Faza 2: Prepoznavanje točne frekvencije i Vrijeme kašnjenja.
             "eq-frequency" =>
             [
-                new("Ekvalizacija: Cut -12 dB", passed.Any(p => p.ExerciseLevelId == EqCutL1Id)),
+                new("Osnovna ekvalizacija: Cut -12 dB", passed.Any(p => p.ExerciseLevelId == EqCutL1Id)),
                 new(
-                    "Ekvalizacija: barem 1 razina na glazbenom izvoru",
+                    "Osnovna ekvalizacija: barem 1 razina na glazbenom izvoru",
                     passed.Any(p => MusicalEqSourceIds.Contains(p.AudioSourceId)
                                     && !EqIntroLevelIds.Contains(p.ExerciseLevelId)))
             ],
@@ -82,11 +82,11 @@ public static class ModuleProgressionRules
                 new("Stereo panorama: Nivo 1 (Tolerancija ±25)", passed.Contains((StereoPanSourceId, StereoPanL1Id)))
             ],
 
-            // Faza 3: EQ Match.
+            // Faza 3: Usklađivanje EQ krivulje.
             "eq-match" =>
             [
-                new("EQ Frekvencija: Boost · ±0.70 okt.", passed.Contains((EqFrequencySourceId, EqFrequencyBoostL2Id))),
-                new("EQ Frekvencija: Cut · ±1.00 okt.", passed.Contains((EqFrequencySourceId, EqFrequencyCutL1Id))),
+                new("Prepoznavanje točne frekvencije: Boost · ±0.70 okt.", passed.Contains((EqFrequencySourceId, EqFrequencyBoostL2Id))),
+                new("Prepoznavanje točne frekvencije: Cut · ±1.00 okt.", passed.Contains((EqFrequencySourceId, EqFrequencyCutL1Id))),
                 new("Promjena glasnoće: Tolerancija ±2.5 dB", passed.Contains((GainDiffSourceId, GainDiffL1Id)))
             ],
 
@@ -102,7 +102,7 @@ public static class ModuleProgressionRules
             "rough-mix" =>
             [
                 new("Promjena glasnoće: Tolerancija ±1.5 dB", passed.Contains((GainDiffSourceId, GainDiffL2Id))),
-                new("EQ Match: HPF ili LPF filtar", passed.Contains((EqMatchSourceId, EqMatchL1Id)))
+                new("Usklađivanje EQ krivulje: HPF ili LPF filtar", passed.Contains((EqMatchSourceId, EqMatchL1Id)))
             ],
 
             _ => []

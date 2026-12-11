@@ -74,7 +74,7 @@ public static class CatalogSeeder
             });
         }
 
-        UpsertModule(db, "eq", "Ekvalizacija", "Vježbe prepoznavanja frekvencijskih promjena", 1);
+        UpsertModule(db, "eq", "Osnovna ekvalizacija", "Vježbe prepoznavanja frekvencijskih promjena", 1);
         UpsertModule(db, "compression", "Kompresija", "Vježbe prepoznavanja dinamičke obrade", 8);
 
         SeedEq(db);
@@ -255,7 +255,7 @@ public static class CatalogSeeder
     private static void SeedExpandedModules(AppDbContext db)
     {
         // EX01 & EX02: EQ Boost / Cut Frequency
-        UpsertModule(db, "eq-frequency", "EQ Frekvencija",
+        UpsertModule(db, "eq-frequency", "Prepoznavanje točne frekvencije",
             "Prepoznavanje ciljne frekvencije boost ili cut filtra na logaritamskoj skali", 5);
         SeedSource(db, "eq-frequency", MixedSourceSlug, "Nasumični izvori", 1);
 
@@ -368,7 +368,7 @@ public static class CatalogSeeder
         Require(db, "gain-difference", "gain", 4, "gain-difference", "gain", 3);
 
         // EX05: EQ Match
-        UpsertModule(db, "eq-match", "EQ Match",
+        UpsertModule(db, "eq-match", "Usklađivanje EQ krivulje",
             "Rekonstrukcija ciljne EQ obrade pomoću parametarskih filtara", 7);
         SeedSource(db, "eq-match", MixedSourceSlug, "Nasumični izvori", 1);
         var eqMatchSeg = SeedSegment(db, "eq-match", "match", "Rekonstrukcija EQ krivulje", 1);
