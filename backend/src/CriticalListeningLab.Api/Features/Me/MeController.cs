@@ -26,7 +26,8 @@ public class MeController(AppDbContext db, ICurrentUser currentUser, ICourseScor
                 u.Email,
                 u.DisplayName,
                 u.Role.ToString(),
-                u.Cohort == null ? null : new CohortSummary(u.Cohort.Id, u.Cohort.Name)))
+                u.Cohort == null ? null : new CohortSummary(u.Cohort.Id, u.Cohort.Name),
+                u.ShowOnLeaderboard))
             .FirstOrDefaultAsync(ct);
 
         // Korisnik je autentificiran i provisioniran, pa ovo znaci da je red
@@ -37,6 +38,21 @@ public class MeController(AppDbContext db, ICurrentUser currentUser, ICourseScor
     [HttpGet("score")]
     public Task<CourseScoreSummary> Score(CancellationToken ct) =>
         scoring.GetStudentScoreAsync(currentUser.Id, ct);
+
+    [HttpPut("leaderboard-visibility")]
+    public async Task<ActionResult<LeaderboardVisibilityResponse>> UpdateLeaderboardVisibility(
+        UpdateLeaderboardVisibilityRequest request, CancellationToken ct)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.Id, ct);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        user.ShowOnLeaderboard = request.ShowOnLeaderboard;
+        await db.SaveChangesAsync(ct);
+        return Ok(new LeaderboardVisibilityResponse(user.ShowOnLeaderboard));
+    }
 }
 
 public record MeResponse(
@@ -44,6 +60,11 @@ public record MeResponse(
     string Email,
     string DisplayName,
     string Role,
-    CohortSummary? Cohort);
+    CohortSummary? Cohort,
+    bool ShowOnLeaderboard = true);
 
 public record CohortSummary(Guid Id, string Name);
+
+public record UpdateLeaderboardVisibilityRequest(bool ShowOnLeaderboard);
+
+public record LeaderboardVisibilityResponse(bool ShowOnLeaderboard);

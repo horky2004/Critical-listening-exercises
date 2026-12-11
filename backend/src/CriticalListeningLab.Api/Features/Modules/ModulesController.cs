@@ -37,4 +37,8 @@ public class ModulesController(ICatalogService catalog, ICurrentUser currentUser
     public Task<PreviewResponse> Preview(
         string moduleSlug, string sourceSlug, Guid levelId, CancellationToken ct) =>
         catalog.GetPreviewAsync(currentUser.Id, moduleSlug, sourceSlug, levelId, ct);
+
+    [HttpGet("adaptive-eq/leaderboard")]
+    public Task<AdaptiveEqLeaderboardResponse> AdaptiveEqLeaderboard(CancellationToken ct) =>
+        catalog.GetAdaptiveEqLeaderboardAsync(currentUser.Id, ct);
 }

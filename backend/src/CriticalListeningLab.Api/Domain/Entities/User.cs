@@ -25,6 +25,9 @@ public class User
     public Guid? CohortId { get; set; }
     public Cohort? Cohort { get; set; }
 
+    /// <summary>Ako je true, najbolji rezultati studenta prikazuju se na ljestvici generacije.</summary>
+    public bool ShowOnLeaderboard { get; set; } = true;
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
 

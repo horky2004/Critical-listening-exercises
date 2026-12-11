@@ -153,6 +153,158 @@ public class CatalogService(
         return bestByLevel;
     }
 
+    public async Task<AdaptiveEqLeaderboardResponse> GetAdaptiveEqLeaderboardAsync(Guid userId, CancellationToken ct)
+    {
+        var module = await RequireAvailableModuleAsync(userId, "adaptive-eq", ct);
+
+        var currentUser = await db.Users.AsNoTracking()
+            .Include(u => u.Cohort)
+            .FirstOrDefaultAsync(u => u.Id == userId, ct)
+            ?? throw new NotFoundException("Korisnik nije pronaden.");
+
+        Cohort? cohort = currentUser.Role == UserRole.Admin
+            ? await db.Cohorts.AsNoTracking().FirstOrDefaultAsync(c => c.IsActive, ct)
+            : currentUser.Cohort;
+
+        var categoryDefs = module.Segments
+            .OrderBy(s => s.SortOrder)
+            .Select(s => new
+            {
+                s.Key,
+                Title = s.Levels.OrderBy(l => l.LevelNumber).Select(l => l.Title).FirstOrDefault() ?? s.Name
+            })
+            .ToList();
+
+        if (cohort is null)
+        {
+            return new AdaptiveEqLeaderboardResponse(
+                CohortName: null,
+                CurrentUserOptedIn: currentUser.ShowOnLeaderboard,
+                Categories: categoryDefs
+                    .Select(c => new AdaptiveEqCategoryLeaderboard(c.Key, c.Title, 0, [], null))
+                    .ToList());
+        }
+
+        var completedSessions = await db.TestSessions.AsNoTracking()
+            .AsSplitQuery()
+            .Include(s => s.User)
+            .Include(s => s.ExerciseLevel)
+            .ThenInclude(l => l.Segment)
+            .Include(s => s.Questions)
+            .Where(s => s.User.Role == UserRole.Student
+                        && s.User.CohortId == cohort.Id
+                        && s.Status == TestSessionStatus.Completed
+                        && s.ExerciseLevel.ExerciseType == ExerciseType.AdaptiveEq)
+            .ToListAsync(ct);
+
+        var candidates = new List<AdaptiveCandidate>();
+        foreach (var session in completedSessions)
+        {
+            var summary = TestSessionService.BuildAdaptiveSummary(session);
+            if (summary is null
+                || summary.ReliableThresholdDb is null
+                || summary.ThresholdStatus is not ("converged" or "floor"))
+            {
+                continue;
+            }
+
+            candidates.Add(new AdaptiveCandidate(
+                session.UserId,
+                session.User.DisplayName,
+                session.User.ShowOnLeaderboard,
+                session.ExerciseLevel.Segment.Key,
+                summary.ReliableThresholdDb.Value,
+                summary.ThresholdStatus,
+                session.CorrectAnswers,
+                session.QuestionCount,
+                session.CompletedAt ?? session.StartedAt));
+        }
+
+        var categories = new List<AdaptiveEqCategoryLeaderboard>(categoryDefs.Count);
+        foreach (var cat in categoryDefs)
+        {
+            // Jedan najbolji pouzdani rezultat po studentu (niži prag dB -> više točnih -> raniji datum).
+            var bestPerStudent = candidates
+                .Where(c => c.SegmentKey == cat.Key)
+                .GroupBy(c => c.UserId)
+                .Select(g => g
+                    .OrderBy(c => c.ThresholdDb)
+                    .ThenByDescending(c => c.CorrectAnswers)
+                    .ThenBy(c => c.CompletedAt)
+                    .First())
+                .ToList();
+
+            var rankedVisible = bestPerStudent
+                .Where(c => c.ShowOnLeaderboard)
+                .OrderBy(c => c.ThresholdDb)
+                .ThenByDescending(c => c.CorrectAnswers)
+                .ThenBy(c => c.CompletedAt)
+                .ToList();
+
+            var top5 = rankedVisible
+                .Take(5)
+                .Select((entry, index) => new AdaptiveEqLeaderboardEntry(
+                    Rank: index + 1,
+                    entry.DisplayName,
+                    entry.ThresholdDb,
+                    entry.ThresholdStatus,
+                    entry.CorrectAnswers,
+                    entry.QuestionCount,
+                    entry.CompletedAt,
+                    IsCurrentUser: entry.UserId == userId))
+                .ToList();
+
+            AdaptiveEqCurrentUserStanding? standing = null;
+            var ownBest = bestPerStudent.FirstOrDefault(c => c.UserId == userId);
+            if (ownBest is not null)
+            {
+                if (ownBest.ShowOnLeaderboard)
+                {
+                    var rank = rankedVisible.FindIndex(c => c.UserId == userId) + 1;
+                    standing = new AdaptiveEqCurrentUserStanding(
+                        Rank: rank,
+                        ownBest.ThresholdDb,
+                        ownBest.ThresholdStatus,
+                        ownBest.CorrectAnswers,
+                        ownBest.QuestionCount,
+                        IsInTop5: rank <= 5,
+                        IsHiddenByOptOut: false);
+                }
+                else
+                {
+                    standing = new AdaptiveEqCurrentUserStanding(
+                        Rank: null,
+                        ownBest.ThresholdDb,
+                        ownBest.ThresholdStatus,
+                        ownBest.CorrectAnswers,
+                        ownBest.QuestionCount,
+                        IsInTop5: false,
+                        IsHiddenByOptOut: true);
+                }
+            }
+
+            categories.Add(new AdaptiveEqCategoryLeaderboard(
+                cat.Key,
+                cat.Title,
+                rankedVisible.Count,
+                top5,
+                standing));
+        }
+
+        return new AdaptiveEqLeaderboardResponse(cohort.Name, currentUser.ShowOnLeaderboard, categories);
+    }
+
+    private sealed record AdaptiveCandidate(
+        Guid UserId,
+        string DisplayName,
+        bool ShowOnLeaderboard,
+        string SegmentKey,
+        double ThresholdDb,
+        string ThresholdStatus,
+        int CorrectAnswers,
+        int QuestionCount,
+        DateTimeOffset CompletedAt);
+
     public async Task<PracticeResponse> GetPracticeAsync(
         Guid userId, string moduleSlug, string sourceSlug, CancellationToken ct)
     {

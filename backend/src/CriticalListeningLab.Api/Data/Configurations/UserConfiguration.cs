@@ -19,6 +19,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.DisplayName).HasMaxLength(200).IsRequired();
 
         builder.Property(u => u.Role).HasConversion<int>();
+        builder.Property(u => u.ShowOnLeaderboard).HasDefaultValue(true);
 
         builder.HasOne(u => u.Cohort)
             .WithMany(c => c.Users)

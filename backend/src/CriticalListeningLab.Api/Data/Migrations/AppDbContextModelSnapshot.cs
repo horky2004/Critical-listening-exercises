@@ -634,6 +634,12 @@ namespace CriticalListeningLab.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("role");
 
+                    b.Property<bool>("ShowOnLeaderboard")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("show_on_leaderboard");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 

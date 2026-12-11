@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { hasFrequencyIntro } from "../features/intro/introFlow";
 import type {
+  AdaptiveEqLeaderboardResponse,
   AnswerView,
   AdminCohortItem,
   AdminModuleItem,
@@ -23,6 +24,7 @@ import type {
 export const queryKeys = {
   me: ["me"] as const,
   myScore: ["me", "score"] as const,
+  adaptiveEqLeaderboard: ["adaptive-eq", "leaderboard"] as const,
   modules: ["modules"] as const,
   sources: (moduleSlug: string) => ["sources", moduleSlug] as const,
   tree: (moduleSlug: string, sourceSlug: string) => ["tree", moduleSlug, sourceSlug] as const,
@@ -49,6 +51,26 @@ export function useMyScore() {
   return useQuery({
     queryKey: queryKeys.myScore,
     queryFn: () => api.get<CourseScoreSummary>("/api/me/score")
+  });
+}
+
+export function useAdaptiveEqLeaderboard(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.adaptiveEqLeaderboard,
+    queryFn: () => api.get<AdaptiveEqLeaderboardResponse>("/api/modules/adaptive-eq/leaderboard"),
+    enabled
+  });
+}
+
+export function useUpdateLeaderboardVisibility() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (showOnLeaderboard: boolean) =>
+      api.put<{ showOnLeaderboard: boolean }>("/api/me/leaderboard-visibility", { showOnLeaderboard }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adaptiveEqLeaderboard });
+    }
   });
 }
 
@@ -151,6 +173,7 @@ export function invalidateProgress(queryClient: ReturnType<typeof useQueryClient
   void queryClient.invalidateQueries({ queryKey: queryKeys.sources(moduleSlug) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.modules });
   void queryClient.invalidateQueries({ queryKey: queryKeys.myScore });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.adaptiveEqLeaderboard });
 }
 
 export function useAdminModules() {

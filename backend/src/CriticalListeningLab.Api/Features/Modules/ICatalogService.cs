@@ -19,4 +19,6 @@ public interface ICatalogService
 
     Task<IntroResponse> GetIntroAsync(
         Guid userId, string moduleSlug, string sourceSlug, CancellationToken ct);
+
+    Task<AdaptiveEqLeaderboardResponse> GetAdaptiveEqLeaderboardAsync(Guid userId, CancellationToken ct);
 }

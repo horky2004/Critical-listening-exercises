@@ -107,3 +107,34 @@ public sealed record IntroQuiz(
     string Title,
     LevelStatus Status,
     IReadOnlyList<int> FrequenciesHz);
+
+public sealed record AdaptiveEqLeaderboardResponse(
+    string? CohortName,
+    bool CurrentUserOptedIn,
+    IReadOnlyList<AdaptiveEqCategoryLeaderboard> Categories);
+
+public sealed record AdaptiveEqCategoryLeaderboard(
+    string SegmentKey,
+    string Title,
+    int TotalRankedStudents,
+    IReadOnlyList<AdaptiveEqLeaderboardEntry> TopEntries,
+    AdaptiveEqCurrentUserStanding? CurrentUser);
+
+public sealed record AdaptiveEqLeaderboardEntry(
+    int Rank,
+    string DisplayName,
+    double ThresholdDb,
+    string ThresholdStatus,
+    int CorrectAnswers,
+    int QuestionCount,
+    DateTimeOffset CompletedAt,
+    bool IsCurrentUser);
+
+public sealed record AdaptiveEqCurrentUserStanding(
+    int? Rank,
+    double ThresholdDb,
+    string ThresholdStatus,
+    int CorrectAnswers,
+    int QuestionCount,
+    bool IsInTop5,
+    bool IsHiddenByOptOut);

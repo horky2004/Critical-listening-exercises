@@ -26,6 +26,42 @@ export type MeResponse = {
   displayName: string;
   role: "Student" | "Admin";
   cohort: { id: string; name: string } | null;
+  showOnLeaderboard?: boolean;
+};
+
+export type AdaptiveEqLeaderboardEntry = {
+  rank: number;
+  displayName: string;
+  thresholdDb: number;
+  thresholdStatus: "converged" | "floor" | "ceiling";
+  correctAnswers: number;
+  questionCount: number;
+  completedAt: string;
+  isCurrentUser: boolean;
+};
+
+export type AdaptiveEqCurrentUserStanding = {
+  rank: number | null;
+  thresholdDb: number;
+  thresholdStatus: "converged" | "floor" | "ceiling";
+  correctAnswers: number;
+  questionCount: number;
+  isInTop5: boolean;
+  isHiddenByOptOut: boolean;
+};
+
+export type AdaptiveEqCategoryLeaderboard = {
+  segmentKey: string;
+  title: string;
+  totalRankedStudents: number;
+  topEntries: AdaptiveEqLeaderboardEntry[];
+  currentUser: AdaptiveEqCurrentUserStanding | null;
+};
+
+export type AdaptiveEqLeaderboardResponse = {
+  cohortName: string | null;
+  currentUserOptedIn: boolean;
+  categories: AdaptiveEqCategoryLeaderboard[];
 };
 
 export type ModulePrerequisiteStatus = {
