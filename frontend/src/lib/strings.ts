@@ -33,9 +33,9 @@ export const strings = {
   openModule: "Otvori modul",
   sources: "Audio izvori",
   eqModuleIntro: [
-    "Ekvalizacija (EQ) je postupak kojim mijenjamo količinu određenih frekvencija u zvuku.",
-    "Svaki zvuk sastoji se od mnogo različitih frekvencija. Neke povezujemo s dubokim, niskim zvukovima, poput basa i kicka, a druge s visokim zvukovima, poput činela. Između njih nalazi se čitav raspon frekvencija koje zajedno određuju boju i karakter zvuka. EQ nam omogućuje da određene dijelove tog raspona pojačamo ili smanjimo.",
-    "Tvoj je zadatak pažljivo slušati i prepoznati koja je frekvencija promijenjena. Slušaj razliku između izvornog i obrađenog zvuka i pokušaj povezati ono što čuješ s određenim dijelom frekvencijskog raspona. Nakon što odabereš svoj odgovor, prikazat će se grafika EQ poteza koji je rezultirao takvim zvukom.",
+    "Ekvalizacija je postupak kojim mijenjamo količinu određenih frekvencija u zvuku.",
+    "Svaki zvuk sastoji se od mnogo različitih frekvencija. Neke povezujemo s dubokim, niskim zvukovima, poput basa i kicka, a druge s visokim zvukovima, poput činela. Između njih nalazi se čitav raspon frekvencija koje zajedno određuju boju i karakter zvuka. Postupkom ekvalizacije određene dijelove tog raspona pojačavamo ili utišavamo.",
+    "Tvoj je zadatak pažljivo slušati i prepoznati koja je frekvencija promijenjena. Slušaj razliku između izvornog i obrađenog zvuka i pokušaj povezati ono što čuješ s određenim dijelom frekvencijskog raspona. Nakon što odabereš svoj odgovor, prikazat će se grafika ekvalizacijskog poteza koji je rezultirao takvim zvukom.",
   ],
   compressionModuleIntro: [
     "Kompresija je postupak kojim kontroliramo razliku između tiših i glasnijih dijelova zvuka.",
