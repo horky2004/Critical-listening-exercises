@@ -356,3 +356,34 @@ export type StudentProgressResponse = {
   modules: StudentModuleProgress[];
   score?: CourseScoreSummary | null;
 };
+
+export type FeedbackCategory = "Bug" | "Suggestion" | "General";
+
+export type StudentFeedbackItem = {
+  id: string;
+  category: FeedbackCategory;
+  message: string;
+  pagePath: string | null;
+  isResolved: boolean;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
+export type AdminFeedbackItem = {
+  id: string;
+  userId: string;
+  displayName: string;
+  email: string;
+  cohortName: string | null;
+  category: FeedbackCategory;
+  message: string;
+  pagePath: string | null;
+  isResolved: boolean;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
+export type AdminFeedbackListResponse = {
+  unresolvedCount: number;
+  items: AdminFeedbackItem[];
+};

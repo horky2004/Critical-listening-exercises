@@ -447,6 +447,59 @@ namespace CriticalListeningLab.Api.Data.Migrations
                     b.ToTable("student_progress", (string)null);
                 });
 
+            modelBuilder.Entity("CriticalListeningLab.Api.Domain.Entities.StudentFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsResolved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_resolved");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("PagePath")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("page_path");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_student_feedbacks");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_student_feedbacks_created_at");
+
+                    b.HasIndex("IsResolved")
+                        .HasDatabaseName("ix_student_feedbacks_is_resolved");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_student_feedbacks_user_id");
+
+                    b.ToTable("student_feedbacks", (string)null);
+                });
+
             modelBuilder.Entity("CriticalListeningLab.Api.Domain.Entities.TestSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -745,6 +798,18 @@ namespace CriticalListeningLab.Api.Data.Migrations
                     b.Navigation("ExerciseLevel");
 
                     b.Navigation("RequiredExerciseLevel");
+                });
+
+            modelBuilder.Entity("CriticalListeningLab.Api.Domain.Entities.StudentFeedback", b =>
+                {
+                    b.HasOne("CriticalListeningLab.Api.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_student_feedbacks_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("CriticalListeningLab.Api.Domain.Entities.StudentProgress", b =>

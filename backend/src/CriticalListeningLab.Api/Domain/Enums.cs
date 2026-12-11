@@ -103,3 +103,11 @@ public enum LevelStatus
     /// <summary>Prosao barem jednom.</summary>
     Completed = 3
 }
+
+/// <summary>Kategorija povratne informacije koju šalje student.</summary>
+public enum FeedbackCategory
+{
+    Bug = 1,
+    Suggestion = 2,
+    General = 3
+}

@@ -1,16 +1,18 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMe } from "../api/hooks";
 import { msalInstance, useDevAuth } from "../auth/config";
 import { getDevRole, switchDevRole } from "../auth/devRole";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { strings } from "../lib/strings";
+import { FeedbackModal } from "./FeedbackModal";
 
 export function Shell({ children }: { children: ReactNode }) {
   const me = useMe();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminArea = location.pathname.startsWith("/admin");
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   async function logout() {
     if (useDevAuth || !msalInstance) {
@@ -44,6 +46,17 @@ export function Shell({ children }: { children: ReactNode }) {
                 {me.data.cohort ? ` · ${me.data.cohort.name}` : ""}
               </span>
             )}
+            {me.data && (
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-ink transition hover:bg-panel-2 hover:text-accent"
+                title={strings.feedbackButton}
+              >
+                <FeedbackIcon />
+                <span className="hidden md:inline">{strings.feedbackButton}</span>
+              </button>
+            )}
             {me.data?.role === "Admin" && (
               <Link
                 to={isAdminArea ? "/" : "/admin"}
@@ -75,7 +88,22 @@ export function Shell({ children }: { children: ReactNode }) {
       <main id="sadrzaj" className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 md:px-10">
         {children}
       </main>
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
+  );
+}
+
+function FeedbackIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4 shrink-0" aria-hidden="true" fill="none">
+      <path
+        d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-3.5 3v-3H6.5A2.5 2.5 0 0 1 4 10.5v-5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

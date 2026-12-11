@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StudentProgress> StudentProgress => Set<StudentProgress>();
     public DbSet<TestSession> TestSessions => Set<TestSession>();
     public DbSet<TestSessionQuestion> TestSessionQuestions => Set<TestSessionQuestion>();
+    public DbSet<StudentFeedback> StudentFeedbacks => Set<StudentFeedback>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

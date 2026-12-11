@@ -8,6 +8,7 @@ using CriticalListeningLab.Api.Domain.Questions;
 using CriticalListeningLab.Api.Features.Admin;
 using CriticalListeningLab.Api.Features.Audio;
 using CriticalListeningLab.Api.Features.Errors;
+using CriticalListeningLab.Api.Features.Feedback;
 using CriticalListeningLab.Api.Features.Modules;
 using CriticalListeningLab.Api.Features.Progress;
 using CriticalListeningLab.Api.Features.Scoring;
@@ -55,6 +56,7 @@ builder.Services.AddSingleton<AnswerEvaluatorResolver>();
 builder.Services.AddScoped<ITestSessionService, TestSessionService>();
 builder.Services.AddScoped<ICatalogService, CatalogService>();
 builder.Services.AddScoped<ICourseScoringService, CourseScoringService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 builder.Services.AddScoped<IAdminService, AdminService>();
 
 builder.Services.Configure<AudioStorageOptions>(builder.Configuration.GetSection(AudioStorageOptions.SectionName));

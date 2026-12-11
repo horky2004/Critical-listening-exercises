@@ -3,11 +3,14 @@ import { api } from "./client";
 import { hasFrequencyIntro } from "../features/intro/introFlow";
 import type {
   AdaptiveEqLeaderboardResponse,
+  AdminFeedbackItem,
+  AdminFeedbackListResponse,
   AnswerView,
   AdminCohortItem,
   AdminModuleItem,
   AdminStudentRef,
   CourseScoreSummary,
+  FeedbackCategory,
   MeResponse,
   ModuleListItem,
   IntroResponse,
@@ -15,6 +18,7 @@ import type {
   PreviewResponse,
   SessionView,
   SourceListItem,
+  StudentFeedbackItem,
   StudentListResponse,
   StudentProgressResponse,
   TreeResponse,
@@ -37,7 +41,9 @@ export const queryKeys = {
   adminCohorts: ["admin", "cohorts"] as const,
   adminStudents: (cohortId: string, search: string, page: number) =>
     ["admin", "students", cohortId, search, page] as const,
-  adminStudentProgress: (userId: string) => ["admin", "students", userId, "progress"] as const
+  adminStudentProgress: (userId: string) => ["admin", "students", userId, "progress"] as const,
+  myFeedback: ["feedback", "mine"] as const,
+  adminFeedback: (category: string, status: string) => ["admin", "feedback", category, status] as const
 };
 
 export function useMe() {
@@ -271,6 +277,66 @@ export function useUpdateStudent() {
       void queryClient.invalidateQueries({ queryKey: ["admin", "students"] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminStudentProgress(body.userId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminCohorts });
+    }
+  });
+}
+
+export function useMyFeedback(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.myFeedback,
+    queryFn: async () => (await api.get<{ items: StudentFeedbackItem[] }>("/api/feedback/mine")).items,
+    enabled
+  });
+}
+
+export function useSubmitFeedback() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { category: FeedbackCategory; message: string; pagePath?: string }) =>
+      api.post<StudentFeedbackItem>("/api/feedback", body),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myFeedback });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] });
+    }
+  });
+}
+
+export function useAdminFeedback(category = "", status = "open") {
+  return useQuery({
+    queryKey: queryKeys.adminFeedback(category, status),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (category) {
+        params.set("category", category);
+      }
+      if (status && status !== "all") {
+        params.set("status", status);
+      }
+      const query = params.toString();
+      return api.get<AdminFeedbackListResponse>(`/api/admin/feedback${query ? `?${query}` : ""}`);
+    }
+  });
+}
+
+export function useUpdateFeedbackStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { id: string; isResolved: boolean }) =>
+      api.put<AdminFeedbackItem>(`/api/admin/feedback/${body.id}`, { isResolved: body.isResolved }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myFeedback });
+    }
+  });
+}
+
+export function useDeleteFeedback() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/api/admin/feedback/${id}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myFeedback });
     }
   });
 }

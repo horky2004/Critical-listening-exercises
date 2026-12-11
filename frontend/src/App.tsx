@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AdminCohortsPage } from "./features/admin/AdminCohortsPage";
+import { AdminFeedbackPage } from "./features/admin/AdminFeedbackPage";
 import { AdminGate } from "./features/admin/AdminGate";
 import { AdminModulesPage } from "./features/admin/AdminModulesPage";
 import { AdminStudentProgressPage } from "./features/admin/AdminStudentProgressPage";
@@ -128,6 +129,16 @@ export function App() {
           <AuthGate>
             <AdminGate>
               <AdminStudentProgressPage />
+            </AdminGate>
+          </AuthGate>
+        }
+      />
+      <Route
+        path="/admin/feedback"
+        element={
+          <AuthGate>
+            <AdminGate>
+              <AdminFeedbackPage />
             </AdminGate>
           </AuthGate>
         }
