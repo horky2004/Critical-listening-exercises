@@ -39,6 +39,9 @@ public static class AdaptiveEqStaircase
     public static readonly double[] DefaultLadderDb =
         [12.0, 10.0, 8.0, 6.0, 5.0, 4.0, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5];
 
+    /// <summary>Broj završnih pokušaja iz kojih se računa pouzdani prag (pokušaji 26–40 od 40).</summary>
+    public const int ScoringWindowSize = 15;
+
     public static AdaptiveEqState EvaluateProgress(
         AdaptiveEqConfig config,
         IReadOnlyList<AdaptiveEqAnsweredTrial> answered)
@@ -71,44 +74,28 @@ public static class AdaptiveEqStaircase
             ? Math.Abs(trials[^1].GainDb)
             : maxDb;
 
-        var tailCount = Math.Min(10, trials.Count);
-        var tail = trials.Skip(trials.Count - tailCount).ToList();
-        var tailAvgDb = tail.Count > 0 ? tail.Average(t => Math.Abs(t.GainDb)) : maxDb;
-        var tailCorrectRate = tail.Count > 0 ? tail.Count(t => t.IsCorrect) / (double)tail.Count : 0.0;
+        var windowCount = Math.Min(ScoringWindowSize, trials.Count);
+        var window = trials.Skip(trials.Count - windowCount).ToList();
+        var windowAvgDb = window.Count > 0 ? window.Average(t => Math.Abs(t.GainDb)) : maxDb;
+        var windowCorrectRate = window.Count > 0 ? window.Count(t => t.IsCorrect) / (double)window.Count : 0.0;
 
         string status;
         double? thresholdDb;
 
-        if (state.ReversalsDb.Count < 2 && tailAvgDb >= maxDb - 0.5 && tailCorrectRate < 0.5)
+        if (windowAvgDb >= maxDb - 0.5 && windowCorrectRate < 0.5)
         {
             status = "ceiling";
             thresholdDb = null;
         }
-        else if (state.ReversalsDb.Count < 2 && tailAvgDb <= minDb + 0.25 && tailCorrectRate >= 0.7)
+        else if (windowAvgDb <= minDb + 0.25 && windowCorrectRate >= 0.7)
         {
             status = "floor";
             thresholdDb = minDb;
         }
-        else if (state.ReversalsDb.Count >= 4)
-        {
-            var steady = state.ReversalsDb.Skip(2).ToList();
-            if (steady.Count > 6)
-            {
-                steady = steady.Skip(steady.Count - 6).ToList();
-            }
-
-            status = "converged";
-            thresholdDb = Math.Round(steady.Average(), 1);
-        }
-        else if (state.ReversalsDb.Count >= 2)
-        {
-            status = "converged";
-            thresholdDb = Math.Round(state.ReversalsDb.Average(), 1);
-        }
         else
         {
             status = "converged";
-            thresholdDb = Math.Round(tailAvgDb, 1);
+            thresholdDb = Math.Round(windowAvgDb, 1);
         }
 
         return new AdaptiveEqSummary(
@@ -143,15 +130,15 @@ public static class AdaptiveEqStaircase
                 if (consecutiveCorrect >= 2)
                 {
                     consecutiveCorrect = 0;
-                    if (lastDirection == 1)
-                    {
-                        reversals.Add(currentDb);
-                        isReversal = true;
-                    }
-
-                    lastDirection = -1;
                     if (stepIndex < ladder.Count - 1)
                     {
+                        if (lastDirection == 1)
+                        {
+                            reversals.Add(currentDb);
+                            isReversal = true;
+                        }
+
+                        lastDirection = -1;
                         stepIndex++;
                     }
                 }
@@ -159,15 +146,15 @@ public static class AdaptiveEqStaircase
             else
             {
                 consecutiveCorrect = 0;
-                if (lastDirection == -1)
-                {
-                    reversals.Add(currentDb);
-                    isReversal = true;
-                }
-
-                lastDirection = 1;
                 if (stepIndex > 0)
                 {
+                    if (lastDirection == -1)
+                    {
+                        reversals.Add(currentDb);
+                        isReversal = true;
+                    }
+
+                    lastDirection = 1;
                     stepIndex--;
                 }
             }

@@ -124,6 +124,43 @@ public class AdaptiveEqTests
         summary.ReversalCount.ShouldBeGreaterThanOrEqualTo(6);
     }
 
+    [Fact]
+    public void Summary_scores_last_15_trials_and_rewards_strong_finish()
+    {
+        // Early oscillations around 6-8 dB (trials 1-25), then strong finish down to 1.5 dB (trials 26-40)
+        var ladder = BoostConfig.GainLadderDb;
+        var trials = new List<AdaptiveEqAnsweredTrial>();
+        var step = 0;
+        var streak = 0;
+        for (var i = 1; i <= 40; i++)
+        {
+            var db = ladder[step];
+            var correct = i <= 25 ? db >= 8.0 : true;
+            trials.Add(new(i, 1000, db, correct));
+            if (correct)
+            {
+                streak++;
+                if (streak == 2)
+                {
+                    streak = 0;
+                    if (step < ladder.Count - 1) step++;
+                }
+            }
+            else
+            {
+                streak = 0;
+                if (step > 0) step--;
+            }
+        }
+
+        var summary = AdaptiveEqStaircase.ComputeSummary(BoostConfig, trials);
+        summary.ThresholdStatus.ShouldBe("converged");
+        summary.ReliableThresholdDb.ShouldNotBeNull();
+        var expectedLast15Avg = Math.Round(trials.Skip(25).Average(t => Math.Abs(t.GainDb)), 1);
+        summary.ReliableThresholdDb!.Value.ShouldBe(expectedLast15Avg);
+        summary.ReliableThresholdDb.Value.ShouldBeLessThan(5.0);
+    }
+
     [Theory]
     [InlineData("boost", 7, true)]
     [InlineData("cut", 7, false)]

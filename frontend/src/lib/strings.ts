@@ -180,7 +180,7 @@ export const strings = {
   courseScoreCriteriaToggle: "Kriteriji bodovanja",
   courseScorePointsUnit: "bodova",
   leaderboardTitle: "Top 5 generacije",
-  leaderboardOptInLabel: "Prikaži moj rezultat na ljestvici",
+  leaderboardOptInLabel: "Prikaži moje rezultate na ljestvici",
   leaderboardEmpty: "Još nema rezultata u generaciji.",
   leaderboardYouBadge: "Ti",
   leaderboardYourBest: "Tvoj najbolji rezultat",

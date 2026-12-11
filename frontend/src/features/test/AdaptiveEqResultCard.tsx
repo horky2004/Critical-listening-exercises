@@ -33,7 +33,7 @@ export function AdaptiveEqResultCard({
   } else {
     headline = formatMagnitude(summary.direction, summary.reliableThresholdDb);
     note =
-      "Najmanja EQ promjena koju pouzdano prepoznaješ (~70,7% točnosti), izračunata iz točaka preokreta tijekom 40 pokušaja.";
+      "Prosječna EQ promjena u zadnjih 15 pokušaja (mjerna zona 26–40), nakon početne faze spuštanja i kalibracije.";
   }
 
   return (
@@ -61,8 +61,10 @@ export function AdaptiveEqResultCard({
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-panel-2/70 p-4">
-            <p className="text-xs text-muted">Broj preokreta</p>
-            <p className="tabular mt-1 text-2xl font-semibold">{summary.reversalCount}</p>
+            <p className="text-xs text-muted">Završna razina</p>
+            <p className="tabular mt-1 text-2xl font-semibold">
+              {formatMagnitude(summary.direction, summary.finalGainDb)}
+            </p>
           </div>
         </div>
       </div>
@@ -84,6 +86,8 @@ function StaircaseChart({ summary }: { summary: AdaptiveEqSummary }) {
   const maxDb = 12;
   const yTicks = [12, 9, 6, 3, 0];
   const n = summary.trials.length;
+  const scoringWindowSize = Math.min(15, n);
+  const scoringStartIndex = n - scoringWindowSize + 1;
 
   const xOf = (index: number) =>
     n <= 1 ? left + plotW / 2 : left + ((index - 1) / (n - 1)) * plotW;
@@ -93,7 +97,12 @@ function StaircaseChart({ summary }: { summary: AdaptiveEqSummary }) {
     .map((trial, i) => `${i === 0 ? "M" : "L"} ${xOf(trial.questionIndex).toFixed(1)},${yOf(Math.abs(trial.gainDb)).toFixed(1)}`)
     .join(" ");
 
-  const xTicks = [1, 10, 20, 30, n].filter((v, idx, arr) => v <= n && arr.indexOf(v) === idx);
+  const xTicks = [1, 10, 20, scoringStartIndex, 30, n]
+    .filter((v, idx, arr) => v >= 1 && v <= n && arr.indexOf(v) === idx)
+    .sort((a, b) => a - b);
+
+  const zoneStartX = xOf(scoringStartIndex);
+  const zoneEndX = xOf(n);
 
   return (
     <figure className="overflow-hidden rounded-2xl border border-line bg-panel p-4 shadow-[var(--card-shadow)]">
@@ -108,6 +117,12 @@ function StaircaseChart({ summary }: { summary: AdaptiveEqSummary }) {
             <span className="inline-block size-2.5 rounded-full bg-bad" />
             Netočno
           </span>
+          {n >= 15 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-4 rounded-sm border border-accent/35 bg-accent/15" />
+              Mjerna zona ({scoringStartIndex}–{n})
+            </span>
+          )}
           {summary.reliableThresholdDb != null && (
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-accent" />
@@ -122,6 +137,29 @@ function StaircaseChart({ summary }: { summary: AdaptiveEqSummary }) {
         aria-label="Graf kretanja EQ pojačanja u dB kroz 40 pokušaja"
         className="block h-auto w-full"
       >
+        {n >= 15 && (
+          <g>
+            <rect
+              x={zoneStartX}
+              y={top}
+              width={Math.max(0, zoneEndX - zoneStartX)}
+              height={plotH}
+              fill="var(--color-accent)"
+              fillOpacity="0.08"
+            />
+            <line
+              x1={zoneStartX}
+              x2={zoneStartX}
+              y1={top}
+              y2={top + plotH}
+              stroke="var(--color-accent)"
+              strokeOpacity="0.35"
+              strokeWidth="1"
+              strokeDasharray="4 4"
+            />
+          </g>
+        )}
+
         {yTicks.map((db) => (
           <g key={db}>
             <line
@@ -182,24 +220,13 @@ function StaircaseChart({ summary }: { summary: AdaptiveEqSummary }) {
           const cx = xOf(trial.questionIndex);
           const cy = yOf(Math.abs(trial.gainDb));
           return (
-            <g key={trial.questionIndex}>
-              {trial.isReversal && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r="7"
-                  fill="none"
-                  stroke="var(--color-accent)"
-                  strokeWidth="1.5"
-                />
-              )}
-              <circle
-                cx={cx}
-                cy={cy}
-                r="4"
-                fill={trial.isCorrect ? "var(--color-good)" : "var(--color-bad)"}
-              />
-            </g>
+            <circle
+              key={trial.questionIndex}
+              cx={cx}
+              cy={cy}
+              r="4"
+              fill={trial.isCorrect ? "var(--color-good)" : "var(--color-bad)"}
+            />
           );
         })}
       </svg>
