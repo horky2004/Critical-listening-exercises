@@ -221,7 +221,7 @@ public static class CatalogSeeder
             }
         }
 
-        var detection = SeedSegment(db, "compression", "detection", "Prepoznavanje", 1);
+        var detection = SeedSegment(db, "compression", "detection", "Prepoznavanje kompresije", 1);
 
         SeedCompressionLevel(db, detection, 1, "Je li signal kompresiran?",
             new CompressionLevelConfig(
@@ -317,7 +317,7 @@ public static class CatalogSeeder
         UpsertModule(db, "stereo-pan", "Stereo panorama",
             "Određivanje pozicije zvuka u stereo polju od -100 do +100", 3);
         SeedSource(db, "stereo-pan", MixedSourceSlug, "Nasumični izvori", 1);
-        var panSeg = SeedSegment(db, "stereo-pan", "pan", "Stereo pozicioniranje", 1);
+        var panSeg = SeedSegment(db, "stereo-pan", "pan", "Pozicioniranje zvuka u stereo polju", 1);
 
         SeedExpandedLevel(db, "stereo-pan", panSeg, 1, "Tolerancija ±25",
             ExerciseType.StereoPan,

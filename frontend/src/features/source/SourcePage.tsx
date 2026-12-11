@@ -147,7 +147,9 @@ export function SourcePage() {
 
   const isStudent = me.data?.role === "Student";
   const optedIn = leaderboard.data?.currentUserOptedIn ?? me.data?.showOnLeaderboard ?? true;
+  const isEqFrequency = moduleSlug === "eq-frequency";
   const isSingleColumnTree = !isAdaptiveEq && tree.data?.segments.length === 1;
+  const isCenteredHeader = isSingleColumnTree || isEqFrequency;
   const showSubtitle = !isMixedPool || isAdaptiveEq;
 
   return (
@@ -163,8 +165,8 @@ export function SourcePage() {
           <>
             <div
               className={`mt-4 mb-8 flex gap-4 ${
-                isSingleColumnTree
-                  ? "mx-auto max-w-xl flex-col items-center text-center"
+                isCenteredHeader
+                  ? "mx-auto max-w-2xl flex-col items-center text-center"
                   : "flex-wrap items-end justify-between"
               }`}
             >
@@ -177,8 +179,13 @@ export function SourcePage() {
                 <h1 className="text-3xl font-semibold tracking-tight">
                   {isMixedPool ? tree.data.module.name : tree.data.source.name}
                 </h1>
-                {isAdaptiveEq && (
+                {isEqFrequency && (
                   <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+                    Prepoznaj frekvenciju na kojoj je primijenjena EQ promjena.
+                  </p>
+                )}
+                {isAdaptiveEq && (
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
                     Odaberi varijantu vježbe. Svaka sesija počinje na ±12 dB, ima 40 pokušaja i na kraju izračunava najmanju EQ promjenu koju možeš pouzdano detektirati.
                   </p>
                 )}
