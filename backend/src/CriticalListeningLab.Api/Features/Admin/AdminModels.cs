@@ -48,12 +48,14 @@ public sealed record AdminStudentItem(
     int CompletedLevelCount,
     int TotalLevelCount,
     double EarnedPoints = 0,
-    double MaxPoints = CourseScoringRules.MaxPoints);
+    double MaxPoints = CourseScoringRules.MaxPoints,
+    int TotalCompletedAttempts = 0);
 
 public sealed record StudentProgressResponse(
     AdminStudentRef Student,
     IReadOnlyList<StudentModuleProgress> Modules,
-    CourseScoreSummary? Score = null);
+    CourseScoreSummary? Score = null,
+    int TotalCompletedAttempts = 0);
 
 public sealed record AdminStudentRef(Guid UserId, string Email, string DisplayName, Guid? CohortId, string? CohortName);
 

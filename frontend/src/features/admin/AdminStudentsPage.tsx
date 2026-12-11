@@ -108,6 +108,7 @@ export function AdminStudentsPage() {
                   <th className="px-5 py-3 font-semibold">{strings.adminLastLogin}</th>
                   <th className="px-5 py-3 font-semibold">{strings.adminPoints}</th>
                   <th className="px-5 py-3 font-semibold">{strings.adminProgress}</th>
+                  <th className="px-5 py-3 font-semibold">{strings.attempts}</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,6 +128,7 @@ export function AdminStudentsPage() {
                     <td className="px-5 py-3 tabular">
                       {student.completedLevelCount}/{student.totalLevelCount}
                     </td>
+                    <td className="px-5 py-3 tabular">{student.totalCompletedAttempts ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

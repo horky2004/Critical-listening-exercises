@@ -322,6 +322,7 @@ export type AdminStudentItem = {
   totalLevelCount: number;
   earnedPoints: number;
   maxPoints: number;
+  totalCompletedAttempts?: number;
 };
 
 export type StudentListResponse = {
@@ -355,6 +356,7 @@ export type StudentProgressResponse = {
   student: AdminStudentRef;
   modules: StudentModuleProgress[];
   score?: CourseScoreSummary | null;
+  totalCompletedAttempts?: number;
 };
 
 export type FeedbackCategory = "Bug" | "Suggestion" | "General";

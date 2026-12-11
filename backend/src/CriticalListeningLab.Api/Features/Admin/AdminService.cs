@@ -198,7 +198,8 @@ public class AdminService(
                 u.CohortId,
                 CohortName = u.Cohort == null ? null : u.Cohort.Name,
                 u.LastLoginAt,
-                Completed = u.Progress.Count(p => p.IsPassed)
+                Completed = u.Progress.Count(p => p.IsPassed),
+                CompletedAttempts = u.TestSessions.Count(t => t.Status == TestSessionStatus.Completed)
             })
             .ToListAsync(ct);
 
@@ -221,7 +222,8 @@ public class AdminService(
                     s.Completed,
                     totalLevels,
                     score.EarnedPoints,
-                    score.MaxPoints);
+                    score.MaxPoints,
+                    s.CompletedAttempts);
             }).ToList());
     }
 
@@ -358,11 +360,15 @@ public class AdminService(
         }
 
         var score = await scoring.GetStudentScoreAsync(userId, ct);
+        var totalCompletedAttempts = await db.TestSessions.CountAsync(
+            t => t.UserId == userId && t.Status == TestSessionStatus.Completed,
+            ct);
 
         return new StudentProgressResponse(
             new AdminStudentRef(student.Id, student.Email, student.DisplayName, student.CohortId, student.Cohort?.Name),
             result,
-            score);
+            score,
+            totalCompletedAttempts);
     }
 
     public async Task<AdminStudentRef> UpdateStudentAsync(Guid userId, Guid? cohortId, CancellationToken ct)

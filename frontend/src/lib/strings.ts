@@ -213,6 +213,7 @@ export const strings = {
   adminFeedbackReopen: "Ponovno otvori",
   adminFeedbackDelete: "Obriši",
   adminFeedbackDeleteConfirm: "Trajno obrisati ovu poruku?",
+  adminTotalAttempts: "Ukupno završenih pokušaja",
   adminAssignCohort: "Generacija",
   adminAvailability: "Dostupnost",
   adminPage: "Stranica",

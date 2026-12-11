@@ -25,6 +25,12 @@ export function AdminStudentProgressPage() {
               <div>
                 <h2 className="text-2xl font-semibold tracking-tight">{progress.data.student.displayName}</h2>
                 <p className="mt-1 text-sm text-muted">{progress.data.student.email}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {strings.adminTotalAttempts}:{" "}
+                  <span className="tabular font-semibold text-ink">
+                    {progress.data.totalCompletedAttempts ?? 0}
+                  </span>
+                </p>
               </div>
               <label className="block text-sm">
                 <span className="mb-1 block text-muted">{strings.adminAssignCohort}</span>
